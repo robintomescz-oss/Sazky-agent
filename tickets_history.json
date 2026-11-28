@@ -136,7 +136,8 @@
         "commence_time": "2026-11-28T15:30:00+01:00",
         "is_live": false,
         "sport": "soccer",
-        "fixture_id": 1551605
+        "fixture_id": 1551605,
+        "result": "lost"
       }
     ],
     "summary": "Double AKU – přesně 2 zápasy se zadanými reálnými kurzy z Tipsportu."
