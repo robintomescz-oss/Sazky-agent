@@ -1,1 +1,38 @@
-[]
+[
+  {
+    "id": 1,
+    "date": "2026-11-29 00:15",
+    "base_stake": 1000,
+    "total_odds": 1.9,
+    "status": "pending",
+    "ticket": [
+      {
+        "match": "CSU Bakersfield Roadrunners vs Northern Arizona Lumberjacks",
+        "league": "NCAAB",
+        "selection": "Výhra domácích (1)",
+        "odds": 1.35,
+        "real_odds": 1.35,
+        "confidence_reason": "Gemini chyba: Failed to fetch",
+        "commence_time": "2026-11-28T22:00:00Z",
+        "is_live": true,
+        "sport": "basketball",
+        "sport_key": "basketball_ncaab",
+        "fixture_id": "4d3181aff49adf02f99ab8b2329d95ff"
+      },
+      {
+        "match": "Lafayette Leopards vs Maine Black Bears",
+        "league": "NCAAB",
+        "selection": "Výhra hostů (2)",
+        "odds": 1.41,
+        "real_odds": 1.41,
+        "confidence_reason": "Gemini chyba: Failed to fetch",
+        "commence_time": "2026-11-28T21:30:00Z",
+        "is_live": true,
+        "sport": "basketball",
+        "sport_key": "basketball_ncaab",
+        "fixture_id": "afe9b977319660e9f1e02a017df59625"
+      }
+    ],
+    "summary": "Gemini chyba: Failed to fetch | Gemini chyba: Failed to fetch"
+  }
+]
