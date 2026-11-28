@@ -184,14 +184,24 @@
     background: var(--card-2); border: 1px solid var(--line); color: var(--text); font-size: 17px;
   }
   .match { font-size: 18px; font-weight: 700; margin: 9px 0 8px; line-height: 1.3; }
-  .sel-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .sel-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
   .chip {
     background: rgba(56, 189, 248, .1); border: 1px solid rgba(56, 189, 248, .28);
     color: #7dd3fc; border-radius: 9px; padding: 5px 9px; font-size: 13px; font-weight: 600;
   }
+  .ai-score-badge {
+    border-radius: 9px; padding: 4px 8px; font-size: 12px; font-weight: 700;
+  }
+  .ai-score-high { background: var(--green-soft); border: 1px solid rgba(34, 197, 94, .35); color: #86efac; }
+  .ai-score-mid { background: var(--amber-soft); border: 1px solid rgba(245, 158, 11, .35); color: #fcd34d; }
+  .ai-reason-box {
+    background: rgba(56, 189, 248, .06); border-left: 3px solid var(--cyan);
+    padding: 8px 10px; border-radius: 0 10px 10px 0; font-size: 13px; color: #cbd5e1;
+    margin: 8px 0 10px; line-height: 1.45;
+  }
   .api-odds { color: var(--muted); font-size: 12px; }
   .countdown { color: #7dd3fc; font-weight: 700; }
-  .odds-field { display: block; }
+  .odds-field { display: block; margin-top: 8px; }
   .odds-field > span { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
   .odds-field input {
     width: 100%; min-height: 54px; padding: 10px 14px;
@@ -216,7 +226,6 @@
   }
   .warning.show { display: flex; }
   .ticket-actions { display: grid; gap: 9px; }
-  .ai-note { color: var(--muted); font-size: 13px; font-style: italic; margin: 2px 0 11px; }
 
   .status-badge {
     display: inline-flex; align-items: center; gap: 6px; border-radius: 999px;
@@ -313,7 +322,6 @@
 
   .spinner { display: inline-block; width: 16px; height: 16px; border: 2px solid rgba(255,255,255,.35); border-top-color: #fff; border-radius: 50%; animation: spin .7s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
-  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 </style>
 </head>
 <body>
@@ -324,7 +332,7 @@
       <span class="logo" aria-hidden="true">🎯</span>
       <div>
         <strong>Double AKU</strong>
-        <small>vždy přesně 2 zápasy</small>
+        <small>vždy přesně 2 zápasy + Gemini analýza</small>
       </div>
     </div>
     <div class="top-actions">
@@ -349,8 +357,8 @@
     </label>
   </section>
   <section>
-    <button class="btn btn-primary" data-action="recommend" id="recommendBtn">🎯 Doporučit Double AKU (2 zápasy)</button>
-    <p class="hint">API-Sports pro fotbal a basketbal, API Tennis pro tenis. Hledá události před výkopem i aktivní live zápasy s platným skóre.</p>
+    <button class="btn btn-primary" data-action="recommend" id="recommendBtn">🎯 Doporučit a prověřit Double AKU</button>
+    <p class="hint">Stáhne zápasy před výkopem i aktivní live zápasy a nechá každý tip prověřit přes Gemini AI (forma, rizika, hodnota).</p>
   </section>
 
   <section id="ticketSection"></section>
@@ -360,9 +368,9 @@
   <section class="card">
     <h2>📘 Jak to funguje</h2>
     <ul class="info-list">
+      <li><b>Gemini AI prověrka:</b> před výběrem tipů zhodnotí formu týmů/hráčů, rizika (derby, rotace, live skóre) a přidělí skóre 1–10.</li>
       <li><b>Double AKU = přesně 2 zápasy.</b> Třetí zápas se nikdy nepřidává.</li>
       <li><b>Reálné kurzy:</b> u obou tipů přepiš kurz z Tipsportu – součin se hned přepočítá.</li>
-      <li><b>Pod 1.80:</b> tlačítko výměny vymění slabší zápas tak, aby součin vyšel kolem 2.20 (stále jen 2 zápasy).</li>
       <li><b>Live ochrana:</b> vyřazuje dohrané zápasy, nastavení, již odehrané tikety i tipy, které jsou podle živého skóre už prohrané.</li>
       <li><b>Progrese:</b> K1 = 1 000 Kč, K2 = 50 % čistého zisku z K1, K3 = celá výhra z K2, K4 = 50 % z K2. Prohra vrací na Krok 1.</li>
     </ul>
@@ -378,27 +386,27 @@
     <p class="muted small">Klíče se ukládají pouze do tohoto zařízení (<code>localStorage</code>) a nikam je neposíláme kromě volání příslušných API.</p>
 
     <div class="field">
+      <label for="geminiKey">GEMINI_API_KEY <span class="key-state" id="geminiKeyState"></span></label>
+      <input id="geminiKey" type="password" autocomplete="off" spellcheck="false" placeholder="AIzaSy... (klíč z Google AI Studio)">
+      <div class="help">Slouží k prověřování každého zápasu (forma, síla soupeře, rizikové faktory a skóre důvěry 1–10).</div>
+    </div>
+
+    <div class="field">
       <label for="oddsKey">API_FOOTBALL_KEY <span class="key-state" id="oddsKeyState"></span></label>
       <input id="oddsKey" type="password" autocomplete="off" spellcheck="false" placeholder="klíč z api-football.com">
-      <div class="help">API-Sports – fotbal a basketbal. Pro basketbal musí být váš API-Sports účet aktivní také pro produkt API-Basketball.</div>
+      <div class="help">API-Sports – fotbal a basketbal.</div>
     </div>
 
     <div class="field">
       <label for="tennisKey">API_TENNIS_KEY <span class="key-state" id="tennisKeyState"></span></label>
       <input id="tennisKey" type="password" autocomplete="off" spellcheck="false" placeholder="klíč z api-tennis.com">
-      <div class="help">Samostatný klíč a plán pro tenisové zápasy a kurzy.</div>
-    </div>
-
-    <div class="field">
-      <label for="geminiKey">GEMINI_API_KEY <span class="key-state" id="geminiKeyState"></span></label>
-      <input id="geminiKey" type="password" autocomplete="off" spellcheck="false" placeholder="volitelné – AI komentář k tiketu">
-      <div class="help">Volitelné. Bez klíče aplikace funguje úplně stejně, jen bez AI věty.</div>
+      <div class="help">Samostatný klíč pro tenisové zápasy a kurzy.</div>
     </div>
 
     <div class="field">
       <label for="githubToken">GITHUB_TOKEN <span class="key-state" id="tokenState"></span></label>
       <input id="githubToken" type="password" autocomplete="off" spellcheck="false" placeholder="Personal Access Token (Contents: Read and write)">
-      <div class="help">Fine-grained token s právem <b>Contents: Read and write</b>. Potřebný jen pro ukládání tiketů – veřejná historie se načítá i bez něj.</div>
+      <div class="help">Fine-grained token s právem <b>Contents: Read and write</b> pro ukládání do <code>tickets_history.json</code>.</div>
     </div>
 
     <div class="field">
@@ -770,7 +778,6 @@
     return shared.length >= 2 && Math.max(...shared.map(t => t.length)) >= 3;
   }
 
-  // Kontrola, zda je sázka podle aktuálního skóre ještě vůbec sázkově platná a realistická
   function isSelectionStillValidLive(selection, homeScore, awayScore, sport) {
     if (homeScore == null || awayScore == null) return true;
     const h = Number(homeScore);
@@ -780,23 +787,19 @@
     const sel = String(selection || "").toLowerCase();
     const total = h + a;
 
-    // 1. Under X: pokud už padlo X nebo více gólů/bodů, sázka je v tu chvíli mrtvá / prohraná
     const underMatch = sel.match(/under\s*([0-9]+(?:\.[0-9]+)?)/);
     if (underMatch) {
       const line = parseFloat(underMatch[1]);
       if (total >= line) return false;
-      // U fotbalu nebrat Under, pokud zbývá už jen 1 gól do limitu (příliš vysoké riziko okamžitého pádu)
       if (sport === "soccer" && (line - total) <= 1.0) return false;
     }
 
-    // 2. Over X: pokud už padlo víc než X, kurz by byl ~1.01 (zpožděné API)
     const overMatch = sel.match(/over\s*([0-9]+(?:\.[0-9]+)?)/);
     if (overMatch) {
       const line = parseFloat(overMatch[1]);
       if (total > line) return false;
     }
 
-    // 3. Výhra domácích / hostů: nebrat tým, který už prohrává o 2+ gólů (fotbal) nebo 15+ bodů (basketbal)
     if (sel.includes("(1)") || sel.includes("výhra domácích")) {
       if (sport === "soccer" && (a - h) >= 2) return false;
       if (sport === "basketball" && (a - h) >= 15) return false;
@@ -810,6 +813,102 @@
 
     return true;
   }
+
+  /* ---------- Prověrka kandidátů přes Gemini API ---------- */
+
+  async function verifyCandidatesWithGemini(candidates) {
+    const key = lsGet(LS.gemini).trim();
+    if (!key || !candidates.length) {
+      return candidates.map(c => Object.assign({}, c, {
+        ai_score: null,
+        ai_reason: "Bez Gemini API klíče – řazeno pouze podle tržní pravděpodobnosti z kurzů.",
+        ai_keep: true
+      }));
+    }
+
+    const listForPrompt = candidates.slice(0, 8).map((c, idx) => ({
+      index: idx,
+      sport: c.sport,
+      league: c.league,
+      match: c.match,
+      tip: c.selection,
+      odds: c.odds,
+      market_prob_pct: +(Number(c.probability) * 100).toFixed(1),
+      live_status: c.is_live ? (c.live_label || "LIVE") : "Před zápasem"
+    }));
+
+    const prompt =
+      "Jsi zkušený sportovní analytik pro sázení Double AKU (konzervativní sázky s vysokou úspěšností). " +
+      "Prověř následující kandidáty na sázku. U každého zhodnoť sílu favoritů, dlouhodobou formu, kvalitu soutěže, " +
+      "případná rizika (derby, pohárové rotace, nevyrovnaná liga, riziko remízy u čisté výhry, stav live zápasu). " +
+      "Vrať VÝHRADNĚ čisté JSON pole objektů ve formátu:\n" +
+      '[{"index": 0, "score": 8, "keep": true, "reason": "Stručná česká analýza (max 160 znaků) proč tip dává smysl nebo jaké je riziko."}]\n' +
+      "Pravidla:\n" +
+      "- score: 1 až 10 (10 = velmi bezpečný tip, 1-4 = riziková past).\n" +
+      "- keep: false pokud je tip příliš riskantní past nebo nedává sportovně smysl, jinak true.\n" +
+      "- Žádný markdown ani text okolo JSONu.\n\n" +
+      "Kandidáti:\n" + JSON.stringify(listForPrompt);
+
+    try {
+      const res = await fetch(
+        "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + encodeURIComponent(key),
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: {
+              temperature: 0.2,
+              maxOutputTokens: 900,
+              responseMimeType: "application/json"
+            }
+          })
+        }
+      );
+
+      if (!res.ok) throw new Error("Gemini HTTP " + res.status);
+      const data = await res.json();
+      const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "[]";
+      const cleanJson = rawText.replace(/^```json\s*/i, "").replace(/```\s*$/i, "").trim();
+      const reviews = JSON.parse(cleanJson);
+
+      if (!Array.isArray(reviews)) throw new Error("Neplatný JSON z Gemini");
+
+      const byIndex = new Map(reviews.map(r => [Number(r.index), r]));
+      const enriched = candidates.slice(0, 8).map((c, idx) => {
+        const rev = byIndex.get(idx);
+        if (!rev) {
+          return Object.assign({}, c, {
+            ai_score: 6,
+            ai_reason: "Tržní pravděpodobnost " + (Number(c.probability) * 100).toFixed(1) + " %.",
+            ai_keep: true
+          });
+        }
+        return Object.assign({}, c, {
+          ai_score: Math.min(10, Math.max(1, Number(rev.score) || 6)),
+          ai_reason: String(rev.reason || "").trim(),
+          ai_keep: rev.keep !== false
+        });
+      });
+
+      // Pokud Gemini vyřadilo moc zápasů a zbyl by méně než 2, necháme i ty s nejvyšším skóre
+      const kept = enriched.filter(x => x.ai_keep);
+      const finalPool = kept.length >= 2 ? kept : enriched;
+
+      // Seřadit primárně podle Gemini skóre důvěry, sekundárně podle tržní pravděpodobnosti
+      finalPool.sort((a, b) => (b.ai_score - a.ai_score) || ((b.probability || 0) - (a.probability || 0)));
+      return finalPool;
+    } catch (err) {
+      console.warn("Gemini analýza selhala, používám záložní řazení:", err);
+      return candidates.map(c => Object.assign({}, c, {
+        ai_score: null,
+        ai_reason: "Gemini analýza nedostupná – řazeno podle tržní pravděpodobnosti (" + (Number(c.probability) * 100).toFixed(1) + " %).",
+        ai_keep: true
+      }));
+    }
+  }
+
+  /* ---------- Načtení zápasů z API ---------- */
 
   async function fetchOddsEvents(enabled, windowHours) {
     const key = lsGet(LS.odds).trim();
@@ -850,7 +949,6 @@
       return payload;
     }
 
-    // Stavy, které jsou skutečně aktivní pro sázení (vylučuje FT, AET, PEN, PST, CANC, ABD, ET, P, BT)
     const ALLOWED_PREMATCH = new Set(["NS", "TBD"]);
     const ALLOWED_LIVE = new Set(["1H", "HT", "2H"]);
 
@@ -868,10 +966,7 @@
       const short = String(status.short || "").toUpperCase();
       const elapsed = Number(status.elapsed) || 0;
 
-      // Striktní kontrola stavu utkání:
-      // 1) Pokud je to prematch dotaz, ale zápas už v fixtures začal nebo skončil -> zahodit
       if (!isLive && short && !ALLOWED_PREMATCH.has(short)) return null;
-      // 2) Pokud je to live dotaz, pustit pouze 1H / HT / 2H a max. do 82. minuty (aby se stihlo vsadit)
       if (isLive) {
         if (!ALLOWED_LIVE.has(short)) return null;
         if (elapsed > 82) return null;
@@ -969,7 +1064,7 @@
 
     const minStart = now + 5 * 60 * 1000;
     const maxStart = now + Math.min(5, Number(windowHours) || 5) * 3600000;
-    const liveStartLimit = now - 2.2 * 3600000; // Max 2h 12m od výkopu pro live fotbal
+    const liveStartLimit = now - 2.2 * 3600000;
 
     const byFixture = new Map();
     for (const row of rows) {
@@ -1122,14 +1217,12 @@
       const id = String(row.event_key || "");
       if (!id) continue;
       const statusText = String(row.event_status || "").toLowerCase();
-      // Vyřadit dohrané nebo zrušené tenisové zápasy
       if (/finished|ended|walkover|retired|cancelled|postponed/i.test(statusText)) continue;
 
       const date = String(row.event_date || ""), time = String(row.event_time || "00:00"), at = Date.parse(date + "T" + time + ":00");
       const liveRowScore = liveById.get(id);
       const live = !!liveRowScore || String(row.event_live || "0") === "1";
 
-      // Pokud má být live, musí být v aktuálním livescore a nesmí být Finished
       if (live) {
         if (!liveRowScore) continue;
         if (/finished|ended|retired/i.test(String(liveRowScore.event_status || ""))) continue;
@@ -1278,7 +1371,6 @@
         }
       }
 
-      // Vyfiltruj tipy, které jsou podle živého skóre už prohrané nebo nedávají smysl
       const validOptions = options.filter(opt =>
         !event.is_live || isSelectionStillValidLive(opt.selection, event.home_score, event.away_score, sport)
       );
@@ -1348,7 +1440,8 @@
       odds: round2(candidate.odds),
       real_odds: round2(candidate.odds),
       api_odds: round2(candidate.odds),
-      confidence_reason: "Nejvyšší odhadovaná pravděpodobnost podle normalizovaných průměrných kurzů EU.",
+      confidence_reason: candidate.ai_reason || "Nejvyšší odhadovaná pravděpodobnost podle normalizovaných průměrných kurzů EU.",
+      ai_score: candidate.ai_score || null,
       probability: candidate.probability || 0,
       sport: candidate.sport || "soccer",
       sport_key: candidate.sport_key || "",
@@ -1364,15 +1457,13 @@
     if (latestPending()) { toast("Aktivní tiket už existuje – počkej na jeho vyhodnocení.", "err"); return; }
     const button = $("#recommendBtn");
     state.busy = true;
-    setBusy(button, true, "Načítám nabídku…", "🎯 Doporučit Double AKU (2 zápasy)");
+    setBusy(button, true, "Hledám zápasy…", "🎯 Doporučit a prověřit Double AKU");
     try {
       const pastMatches = getHistoryMatchesExclude();
-      const pool = await fetchCandidates(1.35, 1.72, pastMatches);
-      pool.sort((a,b)=>(Number(b.probability)||0)-(Number(a.probability)||0));
-      state.candidates = pool.slice(0,5);
-      state.selectedCandidates = [];
-      state.ticket = null;
-      if (state.candidates.length < 2) {
+      const rawPool = await fetchCandidates(1.35, 1.72, pastMatches);
+      rawPool.sort((a,b)=>(Number(b.probability)||0)-(Number(a.probability)||0));
+
+      if (rawPool.length < 2) {
         const d = state.fetchDiagnostics || {};
         let reason = "API neposlalo žádné platné události s použitelnými kurzy.";
         if (Number(d.prematchRows) + Number(d.liveRows) > 0 && !d.withOdds) reason = "API vrátilo data, ale žádná událost nemá podporovaný trh výsledku nebo gólů.";
@@ -1381,15 +1472,28 @@
         const notes=state.providerWarnings.length?" Doplňující zdroje: "+state.providerWarnings.join(" | "):"";
         throw new Error(reason + notes);
       }
+
+      setBusy(button, true, "🤖 Gemini prověřuje tipy…", "🎯 Doporučit a prověřit Double AKU");
+      const analyzedPool = await verifyCandidatesWithGemini(rawPool);
+
+      state.candidates = analyzedPool.slice(0, 5);
+      state.selectedCandidates = [];
+      state.ticket = null;
+
       renderCandidates();
       $("#ticketSection").scrollIntoView({behavior:"smooth",block:"start"});
-      toast("Našlo se "+state.candidates.length+" platných možností. Vyber přesně dvě."+(state.providerWarnings.length?" Zdroje: "+state.providerWarnings.join(" | "):""), state.providerWarnings.length?"err":"ok");
+      const hasAi = state.candidates.some(c => c.ai_score != null);
+      toast(
+        (hasAi ? "🤖 Gemini prověřilo " : "Našlo se ") + state.candidates.length + " tipů. Vyber přesně dva." +
+        (state.providerWarnings.length ? " Zdroje: " + state.providerWarnings.join(" | ") : ""),
+        state.providerWarnings.length ? "err" : "ok"
+      );
     } catch(error) {
       toast(error.message, "err");
       if (/API-Sports klíč/.test(error.message)) openSettings();
     } finally {
       state.busy = false;
-      setBusy(button, false, "Načítám nabídku…", "🎯 Doporučit Double AKU (2 zápasy)");
+      setBusy(button, false, "Hledám zápasy…", "🎯 Doporučit a prověřit Double AKU");
       updateRecommendationLock();
     }
   }
@@ -1402,17 +1506,25 @@
       const time=c.commence_time?new Date(c.commence_time).toLocaleString("cs-CZ",{hour:"2-digit",minute:"2-digit",day:"2-digit",month:"2-digit"}):"";
       const pct=(Number(c.probability)*100).toFixed(1);
       const sport=c.sport==="soccer"?"⚽ Fotbal":c.sport==="tennis"?"🎾 Tenis":"🏀 Basket";
+      const aiBadge = c.ai_score != null
+        ? '<span class="ai-score-badge ' + (c.ai_score >= 7 ? "ai-score-high" : "ai-score-mid") + '">🤖 Gemini ' + c.ai_score + '/10</span>'
+        : "";
+      const aiReason = c.ai_reason
+        ? '<div class="ai-reason-box">🤖 ' + esc(c.ai_reason) + '</div>'
+        : "";
+
       return '<article class="leg candidate-card" style="border-color:'+(isSelected?"#22c55e":"var(--line)")+'">'+
         '<div class="leg-top"><span class="leg-num">Možnost '+(i+1)+'</span><span class="league">'+esc(sport+" · "+c.league)+'</span></div>'+
         '<div class="match">'+esc(c.match)+'</div>'+
-        '<div class="sel-row"><span class="chip">'+esc(c.selection)+'</span><span class="api-odds">Kurz '+fmtOdds(c.odds)+'</span></div>'+
-        '<div class="muted small">Odhad pravděpodobnosti: <b>'+pct+' %</b> · '+esc(time)+'</div>'+
+        '<div class="sel-row"><span class="chip">'+esc(c.selection)+'</span><span class="api-odds">Kurz '+fmtOdds(c.odds)+'</span>'+aiBadge+'</div>'+
+        aiReason+
+        '<div class="muted small">Tržní pravděpodobnost: <b>'+pct+' %</b> · '+esc(time)+'</div>'+
         '<div class="countdown small" data-countdown data-start="'+esc(c.commence_time||"")+'" data-live="'+(c.is_live?"true":"false")+'" data-livelabel="'+esc(c.live_label||"")+'">'+esc(countdownText(c.commence_time,c.is_live,c.live_label))+'</div>'+
         '<button class="btn '+(isSelected?"btn-green":"btn-ghost")+'" style="margin-top:10px" data-action="select-candidate" data-index="'+i+'">'+(isSelected?"✓ Vybráno":"＋ Vybrat tip")+'</button>'+
       '</article>';
     }).join("");
-    section.innerHTML='<section class="card"><div class="ticket-head"><h2>📋 Tipy s nejvyšší důvěrou</h2><span class="pill">'+selected.length+'/2 vybráno</span></div>'+
-      '<p class="muted small">Zobrazeno až pět platných událostí (bez dohraných zápasů a prohraných live stavů). Vyber dvě různé události.</p>'+cards+
+    section.innerHTML='<section class="card"><div class="ticket-head"><h2>📋 Prověřené tipy</h2><span class="pill">'+selected.length+'/2 vybráno</span></div>'+
+      '<p class="muted small">Seřazeno podle Gemini AI analýzy a tržní pravděpodobnosti. Vyber dvě různé události.</p>'+cards+
       '<button class="btn btn-ghost" data-action="clear-candidates">Zrušit výběr</button></section>';
   }
 
@@ -1429,7 +1541,7 @@
     }
     if (state.selectedCandidates.length===2) {
       state.ticket=state.selectedCandidates.map(i=>toLeg(state.candidates[i]));
-      state.aiComment="";
+      state.aiComment = state.ticket.map(l => l.confidence_reason).filter(Boolean).join(" | ");
       renderTicket();
       toast("Dvojice připravena. Zkontroluj a případně uprav kurzy.", "ok");
     } else renderCandidates();
@@ -1441,7 +1553,8 @@
     if (pool.length < 2) throw new Error("V nabídce není dost favoritů v pásmu 1.10–1.65.");
     const pair = pickPair(pool, 2.20);
     if (!pair) throw new Error("Nepodařilo se sestavit novou dvojici.");
-    return [toLeg(pair[0]), toLeg(pair[1])];
+    const verified = await verifyCandidatesWithGemini(pair);
+    return [toLeg(verified[0] || pair[0]), toLeg(verified[1] || pair[1])];
   }
 
   async function performSwap(index, force) {
@@ -1491,7 +1604,8 @@
       }
       if (!best) throw new Error("Náhradní zápas se nepodařilo vybrat.");
 
-      const replacement = toLeg(best);
+      const verified = await verifyCandidatesWithGemini([best]);
+      const replacement = toLeg(verified[0] || best);
       replacement.replaced_match = state.ticket[replaceIndex].match;
 
       const next = state.ticket.slice();
@@ -1545,7 +1659,7 @@
         total_odds: total,
         status: "pending",
         ticket: legs,
-        summary: state.aiComment || "Double AKU – přesně 2 zápasy se zadanými reálnými kurzy z Tipsportu."
+        summary: state.aiComment || "Double AKU – přesně 2 zápasy prověřené přes Gemini AI."
       };
 
       const nextHistory = state.history.concat([entry]);
@@ -1781,8 +1895,14 @@
     const section = $("#ticketSection");
     if (!state.ticket || state.ticket.length !== 2) { section.innerHTML = ""; return; }
 
-    const legsHtml = state.ticket.map((leg, i) =>
-      '<div class="leg">' +
+    const legsHtml = state.ticket.map((leg, i) => {
+      const aiBadge = leg.ai_score != null
+        ? '<span class="ai-score-badge ' + (leg.ai_score >= 7 ? "ai-score-high" : "ai-score-mid") + '">🤖 ' + leg.ai_score + '/10</span>'
+        : "";
+      const aiReason = leg.confidence_reason
+        ? '<div class="ai-reason-box">🤖 ' + esc(leg.confidence_reason) + '</div>'
+        : "";
+      return '<div class="leg">' +
         '<div class="leg-top">' +
           '<span class="leg-num">Zápas ' + (i + 1) + '</span>' +
           '<span class="league">' + esc(leg.league || "Sport") + '</span>' +
@@ -1793,13 +1913,15 @@
         '<div class="sel-row">' +
           '<span class="chip">' + esc(leg.selection) + '</span>' +
           (leg.api_odds ? '<span class="api-odds">API kurz ' + fmtOdds(leg.api_odds) + '</span>' : '') +
+          aiBadge +
         '</div>' +
+        aiReason +
         '<label class="odds-field">' +
           '<span>Reálný kurz z Tipsportu</span>' +
           '<input type="number" inputmode="decimal" step="0.01" min="1.01" max="100" value="' + fmtOdds(leg.odds) + '" data-odds-input="' + i + '" aria-label="Reálný kurz zápasu ' + (i + 1) + '">' +
         '</label>' +
-      '</div>'
-    ).join("");
+      '</div>';
+    }).join("");
 
     section.innerHTML =
       '<section class="card ticket-card">' +
@@ -1808,9 +1930,6 @@
           '<span class="pill">2 zápasy</span>' +
         '</div>' +
         legsHtml +
-        '<div class="ai-note" id="aiComment" style="display:' + (state.aiComment ? "block" : "none") + '">' +
-          (state.aiComment ? "🤖 " + esc(state.aiComment) : "") +
-        '</div>' +
         '<div class="totals">' +
           '<div class="total-box"><span>Celkový kurz</span><strong id="totalOdds">--</strong></div>' +
           '<div class="total-box"><span>Potenciální výhra</span><strong id="potentialWin">--</strong></div>' +
