@@ -814,98 +814,108 @@
     return true;
   }
 
-  /* ---------- Prověrka kandidátů přes Gemini API ---------- */
+  /* ---------- Prověrka kandidátů přes Gemini API (včetně automatického fallbacku modelů) ---------- */
 
   async function verifyCandidatesWithGemini(candidates) {
     const key = lsGet(LS.gemini).trim();
-    if (!key || !candidates.length) {
+    if (!key) {
       return candidates.map(c => Object.assign({}, c, {
         ai_score: null,
-        ai_reason: "Bez Gemini API klíče – řazeno pouze podle tržní pravděpodobnosti z kurzů.",
+        ai_reason: "Chybí GEMINI_API_KEY v nastavení (⚙️) – řazeno pouze podle tržní pravděpodobnosti.",
         ai_keep: true
       }));
     }
+    if (!candidates.length) return [];
 
-    const listForPrompt = candidates.slice(0, 8).map((c, idx) => ({
+    const listForPrompt = candidates.slice(0, 7).map((c, idx) => ({
       index: idx,
       sport: c.sport,
       league: c.league,
       match: c.match,
       tip: c.selection,
       odds: c.odds,
-      market_prob_pct: +(Number(c.probability) * 100).toFixed(1),
-      live_status: c.is_live ? (c.live_label || "LIVE") : "Před zápasem"
+      prob_pct: +(Number(c.probability) * 100).toFixed(1),
+      live: c.is_live ? (c.live_label || "LIVE") : "Před zápasem"
     }));
 
     const prompt =
-      "Jsi zkušený sportovní analytik pro sázení Double AKU (konzervativní sázky s vysokou úspěšností). " +
-      "Prověř následující kandidáty na sázku. U každého zhodnoť sílu favoritů, dlouhodobou formu, kvalitu soutěže, " +
-      "případná rizika (derby, pohárové rotace, nevyrovnaná liga, riziko remízy u čisté výhry, stav live zápasu). " +
-      "Vrať VÝHRADNĚ čisté JSON pole objektů ve formátu:\n" +
-      '[{"index": 0, "score": 8, "keep": true, "reason": "Stručná česká analýza (max 160 znaků) proč tip dává smysl nebo jaké je riziko."}]\n' +
-      "Pravidla:\n" +
-      "- score: 1 až 10 (10 = velmi bezpečný tip, 1-4 = riziková past).\n" +
-      "- keep: false pokud je tip příliš riskantní past nebo nedává sportovně smysl, jinak true.\n" +
-      "- Žádný markdown ani text okolo JSONu.\n\n" +
-      "Kandidáti:\n" + JSON.stringify(listForPrompt);
+      "Jsi sportovní analytik pro sázení Double AKU. Prověř následující kandidáty (forma, síla týmů/hráčů, kvalita ligy, riziko remízy nebo live stav). " +
+      "Odpověz VÝHRADNĚ jako čisté JSON pole objektů:\n" +
+      '[{"index": 0, "score": 8, "keep": true, "reason": "Krátká česká analýza do 130 znaků."}]\n' +
+      "Pravidla: score 1 až 10 (10 = nejbezpečnější), keep = false pro rizikové pasti. Žádný markdown ani text okolo.\n\n" +
+      JSON.stringify(listForPrompt);
 
-    try {
-      const res = await fetch(
-        "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + encodeURIComponent(key),
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: prompt }] }],
-            generationConfig: {
-              temperature: 0.2,
-              maxOutputTokens: 900,
-              responseMimeType: "application/json"
-            }
-          })
+    const models = ["gemini-2.5-flash", "gemini-2.0-flash"];
+    let lastErrMsg = "";
+
+    for (const model of models) {
+      try {
+        const genConfig = {
+          temperature: 0.2,
+          maxOutputTokens: 4096,
+          responseMimeType: "application/json"
+        };
+        if (model === "gemini-2.5-flash") {
+          genConfig.thinkingConfig = { thinkingBudget: 0 };
         }
-      );
 
-      if (!res.ok) throw new Error("Gemini HTTP " + res.status);
-      const data = await res.json();
-      const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "[]";
-      const cleanJson = rawText.replace(/^```json\s*/i, "").replace(/```\s*$/i, "").trim();
-      const reviews = JSON.parse(cleanJson);
+        const res = await fetch(
+          "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent?key=" + encodeURIComponent(key),
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: prompt }] }],
+              generationConfig: genConfig
+            })
+          }
+        );
 
-      if (!Array.isArray(reviews)) throw new Error("Neplatný JSON z Gemini");
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          const apiMsg = data?.error?.message || ("HTTP " + res.status);
+          throw new Error(apiMsg);
+        }
 
-      const byIndex = new Map(reviews.map(r => [Number(r.index), r]));
-      const enriched = candidates.slice(0, 8).map((c, idx) => {
-        const rev = byIndex.get(idx);
-        if (!rev) {
+        const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+        const matchArr = rawText.match(/\[[\s\S]*\]/);
+        const cleanJson = matchArr ? matchArr[0] : rawText.replace(/^```json\s*/i, "").replace(/```\s*$/i, "").trim();
+        const reviews = JSON.parse(cleanJson);
+
+        if (!Array.isArray(reviews)) throw new Error("Neplatný formát odpovědi");
+
+        const byIndex = new Map(reviews.map(r => [Number(r.index), r]));
+        const enriched = candidates.slice(0, 7).map((c, idx) => {
+          const rev = byIndex.get(idx);
+          if (!rev) {
+            return Object.assign({}, c, {
+              ai_score: 6,
+              ai_reason: "Tržní pravděpodobnost " + (Number(c.probability) * 100).toFixed(1) + " %.",
+              ai_keep: true
+            });
+          }
           return Object.assign({}, c, {
-            ai_score: 6,
-            ai_reason: "Tržní pravděpodobnost " + (Number(c.probability) * 100).toFixed(1) + " %.",
-            ai_keep: true
+            ai_score: Math.min(10, Math.max(1, Number(rev.score) || 6)),
+            ai_reason: String(rev.reason || "").trim(),
+            ai_keep: rev.keep !== false
           });
-        }
-        return Object.assign({}, c, {
-          ai_score: Math.min(10, Math.max(1, Number(rev.score) || 6)),
-          ai_reason: String(rev.reason || "").trim(),
-          ai_keep: rev.keep !== false
         });
-      });
 
-      // Pokud Gemini vyřadilo moc zápasů a zbyl by méně než 2, necháme i ty s nejvyšším skóre
-      const kept = enriched.filter(x => x.ai_keep);
-      const finalPool = kept.length >= 2 ? kept : enriched;
-
-      // Seřadit primárně podle Gemini skóre důvěry, sekundárně podle tržní pravděpodobnosti
-      finalPool.sort((a, b) => (b.ai_score - a.ai_score) || ((b.probability || 0) - (a.probability || 0)));
-      return finalPool;
-    } catch (err) {
-      console.warn("Gemini analýza selhala, používám záložní řazení:", err);
-      return candidates.map(c => Object.assign({}, c, {
-        ai_score: null,
-        ai_reason: "Gemini analýza nedostupná – řazeno podle tržní pravděpodobnosti (" + (Number(c.probability) * 100).toFixed(1) + " %).",
-        ai_keep: true
-      }));
+        const kept = enriched.filter(x => x.ai_keep);
+        const finalPool = kept.length >= 2 ? kept : enriched;
+        finalPool.sort((a, b) => (b.ai_score - a.ai_score) || ((b.probability || 0) - (a.probability || 0)));
+        return finalPool;
+      } catch (err) {
+        lastErrMsg = String(err.message || err).slice(0, 120);
+        console.warn("Gemini (" + model + ") selhalo:", lastErrMsg);
+      }
     }
+
+    return candidates.map(c => Object.assign({}, c, {
+      ai_score: null,
+      ai_reason: "Gemini nedostupné (" + (lastErrMsg || "chyba API") + ") – řazeno podle pravděpodobnosti (" + (Number(c.probability) * 100).toFixed(1) + " %).",
+      ai_keep: true
+    }));
   }
 
   /* ---------- Načtení zápasů z API ---------- */
