@@ -141,5 +141,39 @@
       }
     ],
     "summary": "Double AKU – přesně 2 zápasy se zadanými reálnými kurzy z Tipsportu."
+  },
+  {
+    "id": 5,
+    "date": "2026-11-28 17:39",
+    "base_stake": 1000,
+    "total_odds": 2.12,
+    "status": "pending",
+    "ticket": [
+      {
+        "match": "I. Marcondes vs F. Meligeni Alves",
+        "league": "Florianopolis",
+        "selection": "Výhra hostů (2)",
+        "odds": 1.43,
+        "real_odds": 1.43,
+        "confidence_reason": "Nejvyšší odhadovaná pravděpodobnost podle normalizovaných průměrných kurzů EU.",
+        "commence_time": "2026-11-28T14:05:00.000Z",
+        "is_live": true,
+        "sport": "tennis",
+        "fixture_id": "12183157"
+      },
+      {
+        "match": "V. Erjavec vs J. Riera",
+        "league": "Buenos Aires",
+        "selection": "Výhra hostů (2)",
+        "odds": 1.48,
+        "real_odds": 1.48,
+        "confidence_reason": "Nejvyšší odhadovaná pravděpodobnost podle normalizovaných průměrných kurzů EU.",
+        "commence_time": "2026-11-28T17:00:00.000Z",
+        "is_live": false,
+        "sport": "tennis",
+        "fixture_id": "12183175"
+      }
+    ],
+    "summary": "Double AKU – přesně 2 zápasy se zadanými reálnými kurzy z Tipsportu."
   }
 ]
