@@ -197,7 +197,10 @@
   .ai-reason-box {
     background: rgba(56, 189, 248, .06); border-left: 3px solid var(--cyan);
     padding: 8px 10px; border-radius: 0 10px 10px 0; font-size: 13px; color: #cbd5e1;
-    margin: 8px 0 10px; line-height: 1.45;
+    margin: 8px 0 10px; line-height: 1.45; word-break: break-word;
+  }
+  .ai-reason-box.err {
+    background: var(--amber-soft); border-left-color: var(--amber); color: #fde68a;
   }
   .api-odds { color: var(--muted); font-size: 12px; }
   .countdown { color: #7dd3fc; font-weight: 700; }
@@ -358,7 +361,7 @@
   </section>
   <section>
     <button class="btn btn-primary" data-action="recommend" id="recommendBtn">🎯 Doporučit Double AKU (2 zápasy)</button>
-    <p class="hint">Čisté evropské kurzy z The Odds API (bez záměny rohů s góly) + doplňkový tenis/basketbal.</p>
+    <p class="hint">Čisté evropské kurzy z The Odds API + Gemini AI prověrka tipů.</p>
   </section>
 
   <section id="ticketSection"></section>
@@ -369,9 +372,9 @@
     <h2>📘 Jak to funguje</h2>
     <ul class="info-list">
       <li><b>The Odds API:</b> stahuje čisté kurzy bookmakerů na výsledek (1/X/2, 1X, X2) a celozápasové góly (Over/Under).</li>
+      <li><b>Gemini AI prověrka:</b> vyhodnotí formu, sílu soupeřů a rizika každého zápasu a přidělí skóre 1–10.</li>
       <li><b>Double AKU = přesně 2 zápasy.</b> Třetí zápas se nikdy nepřidává.</li>
       <li><b>Reálné kurzy:</b> u obou tipů přepiš kurz z Tipsportu – součin se hned přepočítá.</li>
-      <li><b>Live ochrana:</b> vyřazuje dohrané zápasy, již odehrané tikety i live tipy s prohraným skóre.</li>
       <li><b>Progrese:</b> K1 = 1 000 Kč, K2 = 50 % čistého zisku z K1, K3 = celá výhra z K2, K4 = 50 % z K2. Prohra vrací na Krok 1.</li>
     </ul>
   </section>
@@ -393,8 +396,8 @@
 
     <div class="field">
       <label for="geminiKey">GEMINI_API_KEY <span class="key-state" id="geminiKeyState"></span></label>
-      <input id="geminiKey" type="password" autocomplete="off" spellcheck="false" placeholder="volitelné – AI komentář a prověrka">
-      <div class="help">Volitelné. Pokud nemáš volné kredity, nech prázdné a aplikace pojede čistě podle tržní pravděpodobnosti.</div>
+      <input id="geminiKey" type="password" autocomplete="off" spellcheck="false" placeholder="AIzaSy... (klíč z Google AI Studio)">
+      <div class="help">Slouží k prověřování každého zápasu a výpisu analýzy u karet.</div>
     </div>
 
     <div class="field">
@@ -826,17 +829,19 @@
     return true;
   }
 
-  /* ---------- Volitelná prověrka přes Gemini API ---------- */
+  /* ---------- Prověrka přes Gemini API s výpisem důvodu chyby ---------- */
 
   async function verifyCandidatesWithGemini(candidates) {
     const key = lsGet(LS.gemini).trim();
-    if (!key || !candidates.length) {
+    if (!key) {
       return candidates.map(c => Object.assign({}, c, {
         ai_score: null,
-        ai_reason: "",
+        ai_error: true,
+        ai_reason: "Chybí GEMINI_API_KEY v nastavení (⚙️).",
         ai_keep: true
       }));
     }
+    if (!candidates.length) return [];
 
     const listForPrompt = candidates.slice(0, 7).map((c, idx) => ({
       index: idx,
@@ -855,7 +860,9 @@
       '[{"index": 0, "score": 8, "keep": true, "reason": "Stručná česká analýza do 130 znaků."}]\n' +
       "Žádný markdown ani text okolo.\n\n" + JSON.stringify(listForPrompt);
 
-    const models = ["gemini-2.5-flash", "gemini-2.0-flash"];
+    const models = ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"];
+    const errors = [];
+
     for (const model of models) {
       try {
         const genConfig = { temperature: 0.2, maxOutputTokens: 4096, responseMimeType: "application/json" };
@@ -870,19 +877,31 @@
           }
         );
         const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data?.error?.message || ("HTTP " + res.status));
+        if (!res.ok) {
+          const apiMsg = data?.error?.message || ("HTTP " + res.status);
+          throw new Error(model + ": " + apiMsg);
+        }
 
         const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+        if (!rawText.trim()) throw new Error(model + ": prázdná odpověď");
         const matchArr = rawText.match(/\[[\s\S]*\]/);
         const reviews = JSON.parse(matchArr ? matchArr[0] : rawText);
-        if (!Array.isArray(reviews)) throw new Error("Neplatný JSON");
+        if (!Array.isArray(reviews)) throw new Error(model + ": neplatný formát JSON");
 
         const byIndex = new Map(reviews.map(r => [Number(r.index), r]));
         const enriched = candidates.slice(0, 7).map((c, idx) => {
           const rev = byIndex.get(idx);
-          if (!rev) return Object.assign({}, c, { ai_score: 6, ai_reason: "", ai_keep: true });
+          if (!rev) {
+            return Object.assign({}, c, {
+              ai_score: 6,
+              ai_error: false,
+              ai_reason: "Tržní pravděpodobnost " + (Number(c.probability) * 100).toFixed(1) + " %.",
+              ai_keep: true
+            });
+          }
           return Object.assign({}, c, {
             ai_score: Math.min(10, Math.max(1, Number(rev.score) || 6)),
+            ai_error: false,
             ai_reason: String(rev.reason || "").trim(),
             ai_keep: rev.keep !== false
           });
@@ -892,11 +911,17 @@
         finalPool.sort((a, b) => (b.ai_score - a.ai_score) || ((b.probability || 0) - (a.probability || 0)));
         return finalPool;
       } catch (err) {
-        console.warn("Gemini (" + model + ") přeskočeno:", err.message);
+        errors.push(String(err.message || err));
       }
     }
 
-    return candidates.map(c => Object.assign({}, c, { ai_score: null, ai_reason: "", ai_keep: true }));
+    const reasonText = errors.length ? errors[0].slice(0, 180) : "neznámá chyba API";
+    return candidates.map(c => Object.assign({}, c, {
+      ai_score: null,
+      ai_error: true,
+      ai_reason: "Gemini chyba: " + reasonText,
+      ai_keep: true
+    }));
   }
 
   /* ---------- Hlavní zdroj kurzů: The Odds API + doplňkové zdroje ---------- */
@@ -910,7 +935,6 @@
     const maxStart = now + Math.min(5, Number(windowHours) || 5) * 3600000;
     const liveStartLimit = now - 2.2 * 3600000;
 
-    // 1 dotaz na upcoming pro všechny sporty najednou (šetří kredity)
     const url = new URL("https://api.the-odds-api.com/v4/sports/upcoming/odds");
     url.searchParams.set("apiKey", key);
     url.searchParams.set("regions", "eu");
@@ -922,11 +946,6 @@
       res = await fetch(url.toString(), { cache: "no-store" });
     } catch (e) {
       throw new Error("The Odds API se nepodařilo načíst (chyba sítě).");
-    }
-
-    const remaining = res.headers.get("x-requests-remaining");
-    if (remaining != null) {
-      console.info("The Odds API zbývající kredity:", remaining);
     }
 
     const payload = await res.json().catch(() => ({}));
@@ -941,7 +960,7 @@
 
     for (const ev of rawEvents) {
       const sk = String(ev.sport_key || "").toLowerCase();
-      if (sk.includes("itf")) continue; // Vyřadit nevyzpytatelné ITF turnaje
+      if (sk.includes("itf")) continue;
 
       const isSoccer = sk.startsWith("soccer_");
       const isTennis = sk.startsWith("tennis_");
@@ -974,7 +993,6 @@
               .map(o => ({ name: o.name, price: Number(o.price) }));
             if (outcomes.length >= 2) markets.push({ key: "h2h", outcomes });
           } else if (m.key === "totals" && isSoccer) {
-            // The Odds API vrací u totals point (např. 2.5) a name ("Over" / "Under")
             const byPoint = new Map();
             for (const o of m.outcomes || []) {
               const price = Number(o.price);
@@ -1019,19 +1037,16 @@
     const mainEvents = await fetchTheOddsApiEvents(enabled, windowHours);
     const extraEvents = [];
 
-    // Doplňkový tenis z API-Tennis, pokud je zadaný klíč
     if (enabled.includes("tennis") && lsGet(LS.tennis).trim()) {
       try { extraEvents.push(...await fetchTennisEvents(windowHours)); }
       catch (e) { state.providerWarnings.push(e.message); }
     }
 
-    // Doplňkový basketbal z API-Sports, pokud je zadaný klíč
     if (enabled.includes("basketball") && lsGet(LS.odds).trim()) {
       try { extraEvents.push(...await fetchBasketballEvents(windowHours, lsGet(LS.odds).trim())); }
       catch (e) { state.providerWarnings.push(e.message); }
     }
 
-    // Sloučit bez duplicit
     const merged = mainEvents.slice();
     for (const ex of extraEvents) {
       const dup = merged.some(m => sameMatch(m.home_team, m.away_team, ex.home_team, ex.away_team));
@@ -1374,6 +1389,7 @@
       api_odds: round2(candidate.odds),
       confidence_reason: candidate.ai_reason || ("Tržní pravděpodobnost " + (Number(candidate.probability) * 100).toFixed(1) + " % (The Odds API)."),
       ai_score: candidate.ai_score || null,
+      ai_error: !!candidate.ai_error,
       probability: candidate.probability || 0,
       sport: candidate.sport || "soccer",
       sport_key: candidate.sport_key || "",
@@ -1389,7 +1405,7 @@
     if (latestPending()) { toast("Aktivní tiket už existuje – počkej na jeho vyhodnocení.", "err"); return; }
     const button = $("#recommendBtn");
     state.busy = true;
-    setBusy(button, true, "Stahuji kurzy z The Odds API…", "🎯 Doporučit Double AKU (2 zápasy)");
+    setBusy(button, true, "Stahuji kurzy…", "🎯 Doporučit Double AKU (2 zápasy)");
     try {
       const pastMatches = getHistoryMatchesExclude();
       const rawPool = await fetchCandidates(1.35, 1.72, pastMatches);
@@ -1403,6 +1419,7 @@
         );
       }
 
+      setBusy(button, true, "🤖 Gemini prověřuje tipy…", "🎯 Doporučit Double AKU (2 zápasy)");
       const analyzedPool = await verifyCandidatesWithGemini(rawPool);
       state.candidates = analyzedPool.slice(0, 5);
       state.selectedCandidates = [];
@@ -1410,7 +1427,13 @@
 
       renderCandidates();
       $("#ticketSection").scrollIntoView({behavior:"smooth",block:"start"});
-      toast("Našlo se " + state.candidates.length + " tipů z The Odds API. Vyber přesně dva.", "ok");
+      const aiOk = state.candidates.some(c => c.ai_score != null);
+      const aiErr = state.candidates.find(c => c.ai_error);
+      if (aiOk) {
+        toast("🤖 Gemini prověřilo " + state.candidates.length + " tipů. Vyber přesně dva.", "ok");
+      } else {
+        toast(aiErr ? aiErr.ai_reason : "Gemini nedostupné – seřazeno podle kurzů.", "err");
+      }
     } catch(error) {
       toast(error.message, "err");
       if (/ODDS_API_KEY/.test(error.message)) openSettings();
@@ -1433,7 +1456,7 @@
         ? '<span class="ai-score-badge ' + (c.ai_score >= 7 ? "ai-score-high" : "ai-score-mid") + '">🤖 ' + c.ai_score + '/10</span>'
         : "";
       const aiReason = c.ai_reason
-        ? '<div class="ai-reason-box">🤖 ' + esc(c.ai_reason) + '</div>'
+        ? '<div class="ai-reason-box' + (c.ai_error ? ' err' : '') + '">' + (c.ai_error ? '⚠️ ' : '🤖 ') + esc(c.ai_reason) + '</div>'
         : "";
 
       return '<article class="leg candidate-card" style="border-color:'+(isSelected?"#22c55e":"var(--line)")+'">'+
@@ -1447,7 +1470,7 @@
       '</article>';
     }).join("");
     section.innerHTML='<section class="card"><div class="ticket-head"><h2>📋 Doporučené tipy</h2><span class="pill">'+selected.length+'/2 vybráno</span></div>'+
-      '<p class="muted small">Seřazeno podle nejvyšší tržní pravděpodobnosti z The Odds API. Vyber dvě různé události.</p>'+cards+
+      '<p class="muted small">Seřazeno podle Gemini AI a tržní pravděpodobnosti. Vyber dvě různé události.</p>'+cards+
       '<button class="btn btn-ghost" data-action="clear-candidates">Zrušit výběr</button></section>';
   }
 
@@ -1476,7 +1499,8 @@
     if (pool.length < 2) throw new Error("V nabídce není dost favoritů v pásmu 1.10–1.65.");
     const pair = pickPair(pool, 2.20);
     if (!pair) throw new Error("Nepodařilo se sestavit novou dvojici.");
-    return [toLeg(pair[0]), toLeg(pair[1])];
+    const verified = await verifyCandidatesWithGemini(pair);
+    return [toLeg(verified[0] || pair[0]), toLeg(verified[1] || pair[1])];
   }
 
   async function performSwap(index, force) {
@@ -1526,7 +1550,8 @@
       }
       if (!best) throw new Error("Náhradní zápas se nepodařilo vybrat.");
 
-      const replacement = toLeg(best);
+      const verified = await verifyCandidatesWithGemini([best]);
+      const replacement = toLeg(verified[0] || best);
       replacement.replaced_match = state.ticket[replaceIndex].match;
 
       const next = state.ticket.slice();
@@ -1861,7 +1886,7 @@
         ? '<span class="ai-score-badge ' + (leg.ai_score >= 7 ? "ai-score-high" : "ai-score-mid") + '">🤖 ' + leg.ai_score + '/10</span>'
         : "";
       const aiReason = leg.confidence_reason
-        ? '<div class="ai-reason-box">📊 ' + esc(leg.confidence_reason) + '</div>'
+        ? '<div class="ai-reason-box' + (leg.ai_error ? ' err' : '') + '">' + (leg.ai_error ? '⚠️ ' : '🤖 ') + esc(leg.confidence_reason) + '</div>'
         : "";
       return '<div class="leg">' +
         '<div class="leg-top">' +
