@@ -55,7 +55,8 @@
         "is_live": false,
         "sport": "tennis",
         "sport_key": "tennis_api",
-        "fixture_id": "12183194"
+        "fixture_id": "12183194",
+        "result": "lost"
       },
       {
         "match": "Charleston Southern Buccaneers vs Morehead St Eagles",
