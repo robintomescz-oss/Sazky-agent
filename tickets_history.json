@@ -107,7 +107,8 @@
         "is_live": false,
         "sport": "tennis",
         "sport_key": "tennis_api",
-        "fixture_id": "12183192"
+        "fixture_id": "12183192",
+        "result": "won"
       }
     ],
     "summary": "Gangwon bojuje na špici tabulky a má formu, Incheon se trápí na chvostu. X2 je skvělá volba. | Basile je v singlu mnohem prověřenější než Gannon, který hraje převážně debly."
