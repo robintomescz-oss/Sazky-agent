@@ -74,5 +74,41 @@
       }
     ],
     "summary": "Karan Singh hraje na domácích tvrdých kurtech v Indii spolehlivě, Vinciguerra má na tomto povrchu méně zkušeností. | Morehead St má vyšší kvalitu kádru i formu, proti slabšímu Charlestonu by měli roli favorita bez potíží potvrdit."
+  },
+  {
+    "id": 3,
+    "date": "2026-11-29 08:19",
+    "base_stake": 1000,
+    "total_odds": 2,
+    "status": "pending",
+    "ticket": [
+      {
+        "match": "Incheon United vs Gangwon FC",
+        "league": "K League 1",
+        "selection": "Neprohra hostů (X2)",
+        "odds": 1.44,
+        "real_odds": 1.44,
+        "confidence_reason": "Gangwon bojuje na špici tabulky a má formu, Incheon se trápí na chvostu. X2 je skvělá volba.",
+        "commence_time": "2026-11-29T07:30:00Z",
+        "is_live": false,
+        "sport": "soccer",
+        "sport_key": "soccer_korea_kleague1",
+        "fixture_id": "195f17182804ec350a8583eda29ff533"
+      },
+      {
+        "match": "P. Basile vs C. Gannon",
+        "league": "M15 Heraklion 12",
+        "selection": "Výhra domácích (1)",
+        "odds": 1.39,
+        "real_odds": 1.39,
+        "confidence_reason": "Basile je v singlu mnohem prověřenější než Gannon, který hraje převážně debly.",
+        "commence_time": "2026-11-29T07:30:00.000Z",
+        "is_live": false,
+        "sport": "tennis",
+        "sport_key": "tennis_api",
+        "fixture_id": "12183192"
+      }
+    ],
+    "summary": "Gangwon bojuje na špici tabulky a má formu, Incheon se trápí na chvostu. X2 je skvělá volba. | Basile je v singlu mnohem prověřenější než Gannon, který hraje převážně debly."
   }
 ]
