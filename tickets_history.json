@@ -31,7 +31,8 @@
         "is_live": true,
         "sport": "basketball",
         "sport_key": "basketball_ncaab",
-        "fixture_id": "afe9b977319660e9f1e02a017df59625"
+        "fixture_id": "afe9b977319660e9f1e02a017df59625",
+        "result": "won"
       }
     ],
     "summary": "Gemini chyba: Failed to fetch | Gemini chyba: Failed to fetch"
