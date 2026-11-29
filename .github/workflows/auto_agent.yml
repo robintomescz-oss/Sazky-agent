@@ -1,0 +1,40 @@
+name: Auto Betting Agent
+
+on:
+  schedule:
+    # Každých 30 minut
+    - cron: "*/30 * * * *"
+  workflow_dispatch:  # Ruční spuštění
+
+permissions:
+  contents: write
+
+jobs:
+  run-auto-agent:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Run auto agent
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python auto_agent.py
+
+      - name: Commit and push if history changed
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "github-actions[bot]@users.noreply.github.com"
+          if ! git diff --quiet tickets_history.json; then
+            git add tickets_history.json
+            git commit -m "Auto: aktualizace historie tiketu [skip ci]"
+            git push
+          else
+            echo "Žádné změny v tickets_history.json – push se neprovede."
+          fi
