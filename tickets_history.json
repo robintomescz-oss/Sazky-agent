@@ -18,9 +18,7 @@
         "sport": "basketball",
         "sport_key": "basketball_ncaab",
         "fixture_id": "4d3181aff49adf02f99ab8b2329d95ff",
-        "live_state": "in",
-        "live_home": 59,
-        "live_away": 59
+        "result": "won"
       },
       {
         "match": "Lafayette Leopards vs Maine Black Bears",
@@ -33,10 +31,7 @@
         "is_live": true,
         "sport": "basketball",
         "sport_key": "basketball_ncaab",
-        "fixture_id": "afe9b977319660e9f1e02a017df59625",
-        "live_state": "post",
-        "live_home": 73,
-        "live_away": 82
+        "fixture_id": "afe9b977319660e9f1e02a017df59625"
       }
     ],
     "summary": "Gemini chyba: Failed to fetch | Gemini chyba: Failed to fetch"
