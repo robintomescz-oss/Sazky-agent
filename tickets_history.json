@@ -93,7 +93,10 @@
         "is_live": true,
         "sport": "soccer",
         "sport_key": "soccer_japan_j_league",
-        "fixture_id": "74f6bfe1913aec3422567b45b17529ee"
+        "fixture_id": "74f6bfe1913aec3422567b45b17529ee",
+        "live_state": "in",
+        "live_home": 1,
+        "live_away": 0
       },
       {
         "match": "S. Gima vs T. Behrmann",
