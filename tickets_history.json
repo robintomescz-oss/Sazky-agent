@@ -74,44 +74,5 @@
       }
     ],
     "summary": "Karan Singh hraje na domácích tvrdých kurtech v Indii spolehlivě, Vinciguerra má na tomto povrchu méně zkušeností. | Morehead St má vyšší kvalitu kádru i formu, proti slabšímu Charlestonu by měli roli favorita bez potíží potvrdit."
-  },
-  {
-    "id": 3,
-    "date": "2026-11-29 07:58",
-    "base_stake": 1000,
-    "total_odds": 1.97,
-    "status": "pending",
-    "ticket": [
-      {
-        "match": "Kawasaki Frontale vs Gamba Osaka",
-        "league": "J League",
-        "selection": "Výhra domácích (1)",
-        "odds": 1.39,
-        "real_odds": 1.39,
-        "confidence_reason": "Gemini chyba: Failed to fetch",
-        "commence_time": "2026-11-29T06:03:00Z",
-        "is_live": true,
-        "sport": "soccer",
-        "sport_key": "soccer_japan_j_league",
-        "fixture_id": "74f6bfe1913aec3422567b45b17529ee",
-        "live_state": "in",
-        "live_home": 1,
-        "live_away": 0
-      },
-      {
-        "match": "S. Gima vs T. Behrmann",
-        "league": "M15 Antalya 9",
-        "selection": "Výhra hostů (2)",
-        "odds": 1.42,
-        "real_odds": 1.42,
-        "confidence_reason": "Gemini chyba: Failed to fetch",
-        "commence_time": "2026-11-29T07:00:00.000Z",
-        "is_live": false,
-        "sport": "tennis",
-        "sport_key": "tennis_api",
-        "fixture_id": "12183189"
-      }
-    ],
-    "summary": "Gemini chyba: Failed to fetch | Gemini chyba: Failed to fetch"
   }
 ]
