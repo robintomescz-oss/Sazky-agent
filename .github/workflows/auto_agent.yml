@@ -27,14 +27,14 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: python auto_agent.py
 
-      - name: Commit and push if history changed
+      - name: Commit and push changed data
         run: |
           git config --global user.name "github-actions[bot]"
           git config --global user.email "github-actions[bot]@users.noreply.github.com"
-          if ! git diff --quiet tickets_history.json; then
-            git add tickets_history.json
-            git commit -m "Auto: aktualizace historie tiketu [skip ci]"
+          if [ -n "$(git status --porcelain -- tickets_history.json candidate_suggestions.json)" ]; then
+            git add tickets_history.json candidate_suggestions.json
+            git commit -m "Auto: aktualizace návrhů a historie tiketů [skip ci]"
             git push
           else
-            echo "Žádné změny v tickets_history.json – push se neprovede."
+            echo "Žádné změny dat – push se neprovede."
           fi
