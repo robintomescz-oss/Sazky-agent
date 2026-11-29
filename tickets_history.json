@@ -112,41 +112,5 @@
       }
     ],
     "summary": "Gangwon bojuje na špici tabulky a má formu, Incheon se trápí na chvostu. X2 je skvělá volba. | Basile je v singlu mnohem prověřenější než Gannon, který hraje převážně debly."
-  },
-  {
-    "id": 4,
-    "date": "2026-11-29 11:59",
-    "base_stake": 1000,
-    "total_odds": 1.85,
-    "status": "pending",
-    "ticket": [
-      {
-        "match": "G. Debru vs G. Tabacco",
-        "league": "Monastir 2 (Tunisia) - Qualification",
-        "selection": "Výhra domácích (1)",
-        "odds": 1.36,
-        "real_odds": 1.36,
-        "confidence_reason": "Gemini nedostupné (gemini-3.8-flash: API key not valid. Please pass a valid API key.) – řazeno podle Sharp pravděpodobnosti.",
-        "commence_time": "2026-11-29T10:15:00.000Z",
-        "is_live": true,
-        "sport": "tennis",
-        "sport_key": "tennis_api",
-        "fixture_id": "12183228"
-      },
-      {
-        "match": "J. Fekete vs B. Bozemoj",
-        "league": "Trnava (Slovakia)",
-        "selection": "Výhra hostů (2)",
-        "odds": 1.36,
-        "real_odds": 1.36,
-        "confidence_reason": "Gemini nedostupné (gemini-3.8-flash: API key not valid. Please pass a valid API key.) – řazeno podle Sharp pravděpodobnosti.",
-        "commence_time": "2026-11-29T09:10:00.000Z",
-        "is_live": true,
-        "sport": "tennis",
-        "sport_key": "tennis_api",
-        "fixture_id": "12183306"
-      }
-    ],
-    "summary": "Gemini nedostupné (gemini-3.8-flash: API key not valid. Please pass a valid API key.) – řazeno podle Sharp pravděpodobnosti. | Gemini nedostupné (gemini-3.8-flash: API key not valid. Please pass a valid API key.) – řazeno podle Sharp pravděpodobnosti."
   }
 ]
