@@ -304,7 +304,7 @@ def build_gemini_prompt(candidates: List[Dict]) -> str:
 Pomocí Google Search vyhledej pro každý zápas dostupné aktuální informace: formu a výsledky, absenci/zranění, očekávané sestavy, vzájemné zápasy a kontext soutěže. Nevymýšlej fakta ani kurzy; pokud je důležitých informací málo, keep=false.
 Dodrž nabídku selection_options u každého zápasu. Fotbal: 1X/X2 pro dvojtip, případně 1 pouze pro silného domácího favorita. Tenis/basketbal: pouze 1 nebo 2. Kurz v Tipsportu uživatel ověří ručně a musí být 1.32–1.72.
 Vrať pouze JSON object: {{"evaluations":[{{"event_id":"...","score":1,"keep":false,"selection":"1X","reason":"česky"}}]}}. score 1–10, česky zdůvodni stručně, zahrň nejistotu. Nejvýše 8 kandidátů.
-Kandidáti: {json.dumps(candidates, ensure_ascii=False)}""
+Kandidáti: {json.dumps(candidates, ensure_ascii=False)}"""
 
 def call_gemini(prompt: str) -> Optional[Dict]:
     models = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-4-hydrogen"]
