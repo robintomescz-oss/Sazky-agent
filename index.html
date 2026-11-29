@@ -411,7 +411,7 @@
 
     <div class="field">
       <label for="geminiKey">GEMINI_API_KEY <span class="key-state" id="geminiKeyState"></span></label>
-      <input id="geminiKey" type="password" autocomplete="off" spellcheck="false" placeholder="AIzaSy... (volitelné – AI rozbor tipů)">
+      <input id="geminiKey" type="password" autocomplete="off" spellcheck="false" placeholder="AIzaSy... nebo AQ... (klíč z Google AI Studio)">
       <div class="help">Prověřuje formu, rizika derby/pohárů a přiděluje skóre 1–10.</div>
     </div>
 
@@ -856,11 +856,11 @@
     return true;
   }
 
-  /* ---------- Prověrka přes Gemini (čistý REST bez problematických hlaviček) ---------- */
+  /* ---------- Prověrka přes Gemini (zachovává tečku v klíči AQ.Ab8RN6...) ---------- */
 
   async function verifyCandidatesWithGemini(candidates) {
     const rawKey = lsGet(LS.gemini);
-    const key = String(rawKey || "").replace(/[^A-Za-z0-9_\-]/g, "");
+    const key = String(rawKey || "").replace(/[^A-Za-z0-9_.\-]/g, "");
     if (!key || !candidates.length) {
       return candidates.map(c => Object.assign({}, c, {
         ai_score: null,
@@ -1267,7 +1267,6 @@
     if (k.startsWith("soccer_")) {
       if (!enabled.includes("soccer")) return false;
       if (isStrictMode()) {
-        // Vyloučit poháry a nižší exotické soutěže
         if (/cup|pokal|trophy|friendly/i.test(k + " " + title)) return false;
         const isTop = TOP_SOCCER_PREFIXES.some(prefix => k.startsWith(prefix));
         if (!isTop) return false;
@@ -1320,13 +1319,11 @@
     for (const [name, total] of totalAverages) totalAverages.set(name, total / totalCounts.get(name));
     for (const [name, total] of sharpTotalSum) sharpTotalSum.set(name, total / sharpTotalCnt.get(name));
 
-    // Výpočet pravděpodobnosti primárně ze Sharp sázkovek (pokud existují), jinak z průměru
     const baseSource = sharpSum.size >= 2 ? sharpSum : averages;
     const implied = [...baseSource.entries()].map(([name, odds]) => [name, 1 / odds]);
     const sum = implied.reduce((n, x) => n + x[1], 0);
     const probs = new Map(implied.map(([name, p]) => [name, sum ? p / sum : 0]));
 
-    // Edge (+EV) = skutečná Sharp pravděpodobnost minus implikovaná pravděpodobnost běžného trhu
     const edges = new Map();
     for (const [name, trueProb] of probs.entries()) {
       const mktOdds = averages.get(name) || 0;
@@ -1398,7 +1395,6 @@
         const ph = probs.get(home) || 0, pd = probs.get("Draw") || 0, pa = probs.get(away) || 0;
         const eh = edges.get(home) || 0, ed = edges.get("Draw") || 0, ea = edges.get(away) || 0;
 
-        // Dvojtipy (1X / X2) mají nejvyšší stabilitu a ochranu proti remíze
         const oneX = h > 1 && d > 1 ? 1 / ((1 / h) + (1 / d)) : 0;
         const xTwo = d > 1 && a > 1 ? 1 / ((1 / d) + (1 / a)) : 0;
         if (oneX >= oddsMin && oneX <= oddsMax) options.push({ selection: "Neprohra domácích (1X)", odds: oneX, prob: ph + pd, edge: eh + ed, stability: 0.03 });
@@ -1408,12 +1404,10 @@
           if (h >= oddsMin && h <= oddsMax) options.push({ selection: "Výhra domácích (1)", odds: h, prob: ph, edge: eh, stability: 0 });
           if (a >= oddsMin && a <= oddsMax) options.push({ selection: "Výhra hostů (2)", odds: a, prob: pa, edge: ea, stability: 0 });
         } else {
-          // Ve striktním režimu brát čistou výhru jen u silných domácích favoritů
           if (h >= oddsMin && h <= 1.58) options.push({ selection: "Výhra domácích (1)", odds: h, prob: ph, edge: eh, stability: 0.01 });
         }
 
         for (const total of (totals || [])) {
-          // V přísném režimu povolit jen čisté gólové hranice 1.5, 2.5 nebo 3.5 (ne čtvrtinové asijské 3.75)
           const isCleanLine = [1.5, 2.5, 3.5].includes(total.line);
           if (strict && !isCleanLine) continue;
 
@@ -1433,7 +1427,7 @@
               odds,
               prob,
               edge,
-              stability: 0.025 // Bez remíz v tenisu/basketu
+              stability: 0.025
             });
           }
         }
@@ -1445,7 +1439,6 @@
 
       if (!validOptions.length) continue;
 
-      // Kombinované skóre kvality: Sharp pravděpodobnost + bonus za +EV + bonus za stabilitu trhu
       validOptions.sort((a, b) => (b.prob + (b.edge * 1.2) + b.stability) - (a.prob + (a.edge * 1.2) + a.stability));
       const choice = validOptions[0];
       candidates.push({
