@@ -55,6 +55,7 @@ FOOTBALL_MARGIN = 0.94  # konzervativní marže pro dvojtipy
 MAX_CANDIDATES_FOR_GEMINI = 8
 TARGET_TOTAL_ODDS = 1.80
 BASE_STAKE = 1000
+SUGGESTIONS_FILE = "candidate_suggestions.json"
 
 # ──────────────────────────────────────────────────────────────────────
 # POMOCNÉ FUNKCE
@@ -228,46 +229,34 @@ def evaluate_selection(selection: str, home_score: Optional[int], away_score: Op
 
 
 def check_pending_tickets(history: List[Dict], all_matches: List[Dict]) -> bool:
-    """Kontroluje pending tikety a uzavírá je, pokud jsou obě zápasy dohrané (nebo jeden prohraný).
-    Vrací True, pokud historie byla změněna."""
-    match_lookup = {}
-    for m in all_matches:
-        key = normalize_team_name(m["match"])
-        match_lookup[key] = m
-
+    """Uzavře tiket hned při prohře jedné nohy, jinak po dokončení obou."""
+    match_lookup = {normalize_team_name(m["match"]): m for m in all_matches}
     changed = False
     for ticket in history:
         if ticket.get("status") != "pending":
             continue
-
         all_finished = True
-        ticket_won = True
+        ticket_lost = False
         details = []
-
         for item in ticket.get("ticket", []):
-            match_name = item.get("match", "")
-            selection = item.get("selection", "")
-            key = normalize_team_name(match_name)
-            m = match_lookup.get(key)
-
+            m = match_lookup.get(normalize_team_name(item.get("match", "")))
             if not m or not is_match_finished(m):
                 all_finished = False
-                break
-
-            home_s = m.get("home_score")
-            away_s = m.get("away_score")
-            item_won = evaluate_selection(selection, home_s, away_s)
-            if not item_won:
-                ticket_won = False
-
-        if all_finished:
-            ticket["status"] = "won" if ticket_won else "lost"
+                continue
+            hs, aws = m.get("home_score"), m.get("away_score")
+            if hs is None or aws is None:
+                all_finished = False
+                continue
+            won = evaluate_selection(item.get("selection", ""), hs, aws)
+            details.append({"match": item.get("match"), "home_score": hs, "away_score": aws, "won": won})
+            if not won:
+                ticket_lost = True
+        if ticket_lost or (all_finished and len(details) == 2):
+            ticket["status"] = "lost" if ticket_lost else "won"
             ticket["evaluation_detail"] = details
             changed = True
-            print(f"[TICKET] ID {ticket['id']} uzavřen jako {ticket['status']}")
-
+            print(f"[TICKET] ID {ticket.get('id')} uzavřen jako {ticket['status']}")
     return changed
-
 
 def calculate_implied_odds(home: float, draw: float, away: float) -> Tuple[float, float, float]:
     """Vrátí (1X, X2, 1) s aplikovanou marží 0.94."""
@@ -287,147 +276,99 @@ def calculate_implied_odds(home: float, draw: float, away: float) -> Tuple[float
 
 
 def select_candidates(all_matches: List[Dict], used_matches: set) -> List[Dict]:
-    """Vybere kandidáty z nadcházejících zápasů v časovém okně a kurzu 1.32–1.72."""
+    """Vrátí události v okně 10 min–6 h; kurz se ověřuje ručně v Tipsportu."""
     now = datetime.datetime.now(datetime.timezone.utc)
-    min_start = now + datetime.timedelta(minutes=LOOKAHEAD_MIN_MINUTES)
-    max_start = now + datetime.timedelta(hours=LOOKAHEAD_HOURS)
-
+    lo = now + datetime.timedelta(minutes=LOOKAHEAD_MIN_MINUTES)
+    hi = now + datetime.timedelta(hours=LOOKAHEAD_HOURS)
     candidates = []
-
     for m in all_matches:
-        if m.get("completed", False):
-            continue
         start = m.get("start_time")
-        if not start:
+        if m.get("completed") or not start or not (lo <= start <= hi):
             continue
-        if not (min_start <= start <= max_start):
+        if normalize_team_name(m.get("match", "")) in used_matches:
             continue
-        if normalize_team_name(m["match"]) in used_matches:
-            continue
-
-        odds = m.get("odds", {})
         sport = m.get("sport")
-        selections = []
-
-        if sport == "football":
-            home = odds.get("home_1", 0)
-            draw = odds.get("draw_x", 0)
-            away = odds.get("away_2", 0)
-            if home and draw and away:
-                odds_1x, odds_x2, odds_1 = calculate_implied_odds(home, draw, away)
-                # 1X
-                if MIN_ODDS <= odds_1x <= MAX_ODDS:
-                    selections.append(("1X (neprohra domácích)", odds_1x))
-                # X2
-                if MIN_ODDS <= odds_x2 <= MAX_ODDS:
-                    selections.append(("X2 (neprohra hostů)", odds_x2))
-                # silný domácí favorit 1
-                if MIN_ODDS <= odds_1 <= MAX_ODDS and home < 1.6:  # silný favorit
-                    selections.append(("Výhra domácích (1)", odds_1))
-        else:
-            # tenis, basketbal – čistá výhra 1 nebo 2
-            home_ml = odds.get("home_1", 0)
-            away_ml = odds.get("away_2", 0)
-            if home_ml and MIN_ODDS <= home_ml <= MAX_ODDS:
-                selections.append(("Výhra domácích (1)", home_ml))
-            if away_ml and MIN_ODDS <= away_ml <= MAX_ODDS:
-                selections.append(("Výhra hostů (2)", away_ml))
-
-        for sel_name, sel_odds in selections:
-            candidates.append({
-                "match": m["match"],
-                "league": m["league"],
-                "sport": sport,
-                "start_time": start.isoformat(),
-                "selection": sel_name,
-                "odds": sel_odds,
-                "home": m["home"],
-                "away": m["away"],
-            })
-
-    # seřadíme podle kurzu (blíže k 1.5 = bezpečnější) a limitujeme
-    candidates.sort(key=lambda c: abs(c["odds"] - 1.5))
-    return candidates[:20]  # vrátíme top 20 pro Gemini výběr
-
+        options = ["1X", "X2", "1"] if sport == "soccer" else ["1", "2"]
+        candidates.append({
+            "event_id": m.get("event_id", ""), "match": m["match"],
+            "home": m["home"], "away": m["away"], "league": m["league"],
+            "sport": sport, "sport_key": m.get("sport_key", ""),
+            "start_time": start.isoformat(), "selection_options": options
+        })
+    candidates.sort(key=lambda c: c["start_time"])
+    return candidates[:MAX_CANDIDATES_FOR_GEMINI]
 
 def build_gemini_prompt(candidates: List[Dict]) -> str:
-    """Sestaví prompt pro Gemini."""
-    today = datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
-    cand_json = json.dumps(candidates, ensure_ascii=False, indent=2)
-
-    return f"""Dnešní datum a čas: {today} (UTC).
-
-Máš k dispozici {len(candidates)} kandidátů na sázku (všechny v kurzu 1.32–1.72, start za 10 min až 6 hodin).
-Tvým úkolem je vyhodnotit každého kandidáta a vrátit JSON s hodnocením.
-
-Kandidáti:
-{cand_json}
-
-Pravidla hodnocení:
-- Fotbal: preferuj 1X/X2 u rovnocenných týmů, "Výhra domácích (1)" u jasných favoritů.
-- Tenis/Basketbal: preferuj jasné favority s dobrým momentem.
-- Penalizuj: nedostatek dat, néstabilní forma, chybějící klíčoví hráči, derby.
-- Bonus: silná domácí forma, slabý hostitel, dobrá H2H historie.
-
-Vrať VÝHRADNĚ platný JSON v této struktuře (žádný extra text, žádné markdown):
-{{
-  "evaluations": [
-    {{
-      "match": "Tým A vs Tým B",
-      "selection": "1X (neprohra domácích)",
-      "odds": 1.45,
-      "score": 8,
-      "keep": true,
-      "reason": "Silná domácí forma, hosté bez výhry 5 kol."
-    }},
-    ...
-  ]
-}}
-
-Hodnocení `score` 1–10 (10 = nejlepší). `keep` = true pokud je kandidát doporučen k tiketu. Maximálně 8 kandidátů s `keep: true`. Jazyk zdůvodnění: čeština."""
-
+    now = datetime.datetime.now(datetime.timezone.utc).isoformat()
+    return f"""Jsi sportovní analytik. Aktuální čas UTC: {now}.
+Pomocí Google Search vyhledej pro každý zápas dostupné aktuální informace: formu a výsledky, absenci/zranění, očekávané sestavy, vzájemné zápasy a kontext soutěže. Nevymýšlej fakta ani kurzy; pokud je důležitých informací málo, keep=false.
+Dodrž nabídku selection_options u každého zápasu. Fotbal: 1X/X2 pro dvojtip, případně 1 pouze pro silného domácího favorita. Tenis/basketbal: pouze 1 nebo 2. Kurz v Tipsportu uživatel ověří ručně a musí být 1.32–1.72.
+Vrať pouze JSON object: {{"evaluations":[{{"event_id":"...","score":1,"keep":false,"selection":"1X","reason":"česky"}}]}}. score 1–10, česky zdůvodni stručně, zahrň nejistotu. Nejvýše 8 kandidátů.
+Kandidáti: {json.dumps(candidates, ensure_ascii=False)}""
 
 def call_gemini(prompt: str) -> Optional[Dict]:
-    """Zavolá Gemini REST API s fallback modely."""
-    models = [
-        "gemini-3.8-flash",
-        "gemini-3.5-flash-lite",
-        "gemini-4-hydrogen",
-    ]
-
+    models = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-4-hydrogen"]
     if not GEMINI_API_KEY:
         print("[GEMINI] Chybí GEMINI_API_KEY")
         return None
-
     for model in models:
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={GEMINI_API_KEY}"
         payload = {
             "contents": [{"parts": [{"text": prompt}]}],
-            "generationConfig": {
-                "responseMimeType": "application/json",
-                "temperature": 0.2,
-                "maxOutputTokens": 2000,
-            },
+            "tools": [{"google_search": {}}],
+            "generationConfig": {"responseMimeType": "application/json", "temperature": 0.2, "maxOutputTokens": 4000},
         }
-        data = json.dumps(payload).encode("utf-8")
-        req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json"})
+        req = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"), headers={"Content-Type": "application/json"})
         try:
-            with urllib.request.urlopen(req, timeout=30) as resp:
-                if resp.status == 200:
-                    result = json.loads(resp.read().decode("utf-8"))
-                    text = result.get("candidates", [{}])[0].get("content", {}).get("parts", [{}])[0].get("text", "")
-                    if text:
-                        parsed = json.loads(text)
-                        print(f"[GEMINI] Úspěch s modelem {model}")
-                        return parsed
-                else:
-                    err = resp.read().decode("utf-8")
-                    print(f"[GEMINI] {model} vrátil {resp.status}: {err[:200]}")
+            with urllib.request.urlopen(req, timeout=60) as resp:
+                result = json.loads(resp.read().decode("utf-8"))
+                text = result.get("candidates", [{}])[0].get("content", {}).get("parts", [{}])[0].get("text", "")
+                if text:
+                    parsed = json.loads(text)
+                    print(f"[GEMINI] Úspěch s modelem {model}")
+                    return parsed
         except urllib.error.HTTPError as e:
             print(f"[GEMINI] {model} HTTP chyba: {e.code} {e.reason}")
         except Exception as e:
             print(f"[GEMINI] {model} výjimka: {e}")
     return None
+
+def evaluate_gemini_suggestions(candidates: List[Dict], result: Optional[Dict]) -> List[Dict]:
+    if not result or not isinstance(result.get("evaluations"), list):
+        return []
+    by_id = {str(c.get("event_id")): c for c in candidates}
+    output = []
+    for e in result["evaluations"]:
+        c = by_id.get(str(e.get("event_id")))
+        if not c or e.get("keep") is not True:
+            continue
+        selection = str(e.get("selection", "")).upper()
+        if selection not in c["selection_options"]:
+            continue
+        try:
+            score = max(1, min(10, int(e.get("score", 0))))
+        except (TypeError, ValueError):
+            continue
+        reason = str(e.get("reason", "")).strip()[:500]
+        if not reason:
+            continue
+        output.append({**c, "selection": selection, "score": score, "keep": True, "reason": reason})
+    output.sort(key=lambda x: x["score"], reverse=True)
+    return output[:8]
+
+
+def save_suggestions(suggestions: List[Dict], error: str = "") -> None:
+    data = {
+        "updated_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+        "window_minutes": [LOOKAHEAD_MIN_MINUTES, LOOKAHEAD_HOURS * 60],
+        "odds_band": [MIN_ODDS, MAX_ODDS],
+        "total_odds_minimum": TARGET_TOTAL_ODDS,
+        "manual_odds_source": "Tipsport",
+        "suggestions": suggestions,
+        "error": error,
+    }
+    with open(SUGGESTIONS_FILE, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=2)
 
 
 def build_double_aku(evaluations: List[Dict]) -> Optional[Dict]:
@@ -501,64 +442,34 @@ def add_ticket_to_history(history: List[Dict], ticket_data: Dict) -> None:
 # ──────────────────────────────────────────────────────────────────────
 
 def main():
-    print("=== Sazky Agent – start ===")
-    print(f"[{datetime.datetime.now().isoformat()}] Načítám historii...")
+    print("=== Sazky Agent – běh návrhů ===")
     history = load_history()
-
-    # 1. Stáhni všechny zápasy z ESPN
-    print("[1/5] Stahuji zapasy z ESPN...")
     all_matches = []
     for league_key, (sport, league, league_name) in ESPN_LEAGUES.items():
-        print(f"       {league_name} ({sport}/{league})...")
+        print(f"[ESPN] {league_name} ({sport}/{league})")
         matches = fetch_espn_scoreboard(sport, league)
+        for match in matches:
+            match["sport_key"] = f"{sport}/{league}"
         all_matches.extend(matches)
-        time.sleep(0.2)  # být slušní k ESPN
-    print(f"       Celkem načteno: {len(all_matches)} zápasů")
-
-    # 2. Zkontroluj pending tikety
-    print("[2/5] Kontroluji pending tikety...")
+        time.sleep(0.2)
+    print(f"[ESPN] Načteno {len(all_matches)} událostí.")
     if check_pending_tickets(history, all_matches):
-        save_history(history)
-        print("       Historie aktualizována (uzavřeny tikety).")
-
-    # 3. Pokud žádný pending, vytvoří nový
-    pending_exists = any(t.get("status") == "pending" for t in history)
-    if pending_exists:
-        print("[3/5] Existuje pending tiket – nový nevytvářím.")
-    else:
-        print("[3/5] Žádný pending tiket – hledám kandidáty...")
-        used = get_used_matches(history)
-        candidates = select_candidates(all_matches, used)
-        print(f"       Nalezeno {len(candidates)} kandidátů v kurzu {MIN_ODDS}–{MAX_ODDS}")
-
-        if candidates:
-            print("[4/5] Posílám kandidáty do Gemini...")
-            prompt = build_gemini_prompt(candidates[:MAX_CANDIDATES_FOR_GEMINI])
-            gemini_result = call_gemini(prompt)
-
-            if gemini_result and "evaluations" in gemini_result:
-                evaluations = gemini_result["evaluations"]
-                kept = [e for e in evaluations if e.get("keep")]
-                print(f"       Gemini doporučilo {len(kept)} z {len(evaluations)} kandidátů")
-
-                ticket_data = build_double_aku(evaluations)
-                if ticket_data:
-                    print("[5/5] Vytvářím nový Double AKU tiket...")
-                    add_ticket_to_history(history, ticket_data)
-                    save_history(history)
-                    print(f"       Nový tiket ID {history[-1]['id']} uložen (kurz {ticket_data['total_odds']}).")
-                    for item in ticket_data["ticket"]:
-                        print(f"         • {item['match']} – {item['selection']} @ {item['odds']}")
-                else:
-                    print("       Nepodařilo se sestavit validní Double AKU (celkový kurz < 1.80 nebo málo kandidátů).")
-            else:
-                print("       Gemini nevrátilo použitelné výsledky.")
-        else:
-            print("       Žádní kandidáti nevyhovují kritériím.")
-
-    # Ulož finální historii
+        print("[TIKETY] Aktualizovány výsledky potvrzených tiketů.")
     save_history(history)
-    print("=== Sazky Agent – konec ===")
+
+    candidates = select_candidates(all_matches, get_used_matches(history))
+    print(f"[NÁVRHY] {len(candidates)} utkání splňuje časové okno; kurzy ověří uživatel v Tipsportu.")
+    if candidates and GEMINI_API_KEY:
+        result = call_gemini(build_gemini_prompt(candidates))
+        suggestions = evaluate_gemini_suggestions(candidates, result)
+        error = "" if result else "Gemini analýza se nezdařila; zkuste další běh."
+    else:
+        suggestions = []
+        error = "Chybí GEMINI_API_KEY." if not GEMINI_API_KEY else ""
+    save_suggestions(suggestions, error)
+    print(f"[GEMINI] Zveřejněno {len(suggestions)} ověřených návrhů.")
+    print("[TIKET] Tiket se uloží pouze po ručním výběru a potvrzení v aplikaci.")
+    print("=== Konec ===")
 
 
 if __name__ == "__main__":
