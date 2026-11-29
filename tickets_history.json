@@ -112,5 +112,41 @@
       }
     ],
     "summary": "Gangwon bojuje na špici tabulky a má formu, Incheon se trápí na chvostu. X2 je skvělá volba. | Basile je v singlu mnohem prověřenější než Gannon, který hraje převážně debly."
+  },
+  {
+    "id": 4,
+    "date": "2026-11-29 14:41",
+    "base_stake": 1000,
+    "total_odds": 2.04,
+    "status": "pending",
+    "ticket": [
+      {
+        "match": "Greuther Fürth vs Arminia Bielefeld",
+        "league": "Bundesliga 2 - Germany",
+        "selection": "Neprohra domácích (1X)",
+        "odds": 1.36,
+        "real_odds": 1.36,
+        "confidence_reason": "Greuther Fürth na domácím hřišti disponuje solidní formou, dvojitá šance 1X dává jistotu.",
+        "commence_time": "2026-11-29T12:30:00Z",
+        "is_live": true,
+        "sport": "soccer",
+        "sport_key": "soccer_germany_bundesliga2",
+        "fixture_id": "3c54622721e80cdfbb954b810a125a04"
+      },
+      {
+        "match": "V. Strakhova vs R. Roura Llaverias",
+        "league": "W75 Florianópolis",
+        "selection": "Výhra domácích (1)",
+        "odds": 1.5,
+        "real_odds": 1.5,
+        "confidence_reason": "Vyšší turnajová kategorie W75 a zkušenosti Strakhové nabízejí solidní předzápasovou oporu.",
+        "commence_time": "2026-11-29T14:00:00.000Z",
+        "is_live": false,
+        "sport": "tennis",
+        "sport_key": "tennis_api",
+        "fixture_id": "12183324"
+      }
+    ],
+    "summary": "Greuther Fürth na domácím hřišti disponuje solidní formou, dvojitá šance 1X dává jistotu. | Vyšší turnajová kategorie W75 a zkušenosti Strakhové nabízejí solidní předzápasovou oporu."
   }
 ]
