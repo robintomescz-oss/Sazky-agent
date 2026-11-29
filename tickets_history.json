@@ -36,5 +36,41 @@
       }
     ],
     "summary": "Gemini chyba: Failed to fetch | Gemini chyba: Failed to fetch"
+  },
+  {
+    "id": 2,
+    "date": "2026-11-29 02:31",
+    "base_stake": 1000,
+    "total_odds": 1.96,
+    "status": "pending",
+    "ticket": [
+      {
+        "match": "K. Singh vs W. Rejchtman Vinciguerra",
+        "league": "M25 Bhopal",
+        "selection": "Výhra domácích (1)",
+        "odds": 1.4,
+        "real_odds": 1.4,
+        "confidence_reason": "Karan Singh hraje na domácích tvrdých kurtech v Indii spolehlivě, Vinciguerra má na tomto povrchu méně zkušeností.",
+        "commence_time": "2026-11-29T05:00:00.000Z",
+        "is_live": false,
+        "sport": "tennis",
+        "sport_key": "tennis_api",
+        "fixture_id": "12183194"
+      },
+      {
+        "match": "Charleston Southern Buccaneers vs Morehead St Eagles",
+        "league": "NCAAB",
+        "selection": "Výhra hostů (2)",
+        "odds": 1.4,
+        "real_odds": 1.4,
+        "confidence_reason": "Morehead St má vyšší kvalitu kádru i formu, proti slabšímu Charlestonu by měli roli favorita bez potíží potvrdit.",
+        "commence_time": "2026-11-29T00:02:07Z",
+        "is_live": true,
+        "sport": "basketball",
+        "sport_key": "basketball_ncaab",
+        "fixture_id": "0621e218a662075859e747c4fa500e6b"
+      }
+    ],
+    "summary": "Karan Singh hraje na domácích tvrdých kurtech v Indii spolehlivě, Vinciguerra má na tomto povrchu méně zkušeností. | Morehead St má vyšší kvalitu kádru i formu, proti slabšímu Charlestonu by měli roli favorita bez potíží potvrdit."
   }
 ]
