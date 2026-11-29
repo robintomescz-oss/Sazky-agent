@@ -1,0 +1,15 @@
+{
+  "updated_at": "2026-11-29T21:53:52.095313+00:00",
+  "window_minutes": [
+    10,
+    360
+  ],
+  "odds_band": [
+    1.32,
+    1.72
+  ],
+  "total_odds_minimum": 1.8,
+  "manual_odds_source": "Tipsport",
+  "suggestions": [],
+  "error": "Gemini analýza se nezdařila; zkuste další běh."
+}
