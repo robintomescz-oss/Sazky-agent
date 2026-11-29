@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Double AKU – Sázky agent</title>
-<meta name="description" content="Jednoduchá PWA pro sestavení a správu Double AKU tiketu – vždy přesně 2 zápasy.">
+<meta name="description" content="Chytrá PWA pro sestavení a správu Double AKU tiketu – vždy přesně 2 zápasy.">
 <meta name="theme-color" content="#070b10">
 <meta name="color-scheme" content="dark">
 <meta name="mobile-web-app-capable" content="yes">
@@ -30,6 +30,8 @@
     --amber-soft: rgba(245, 158, 11, .14);
     --red: #ef4444;
     --red-soft: rgba(239, 68, 68, .14);
+    --purple: #a855f7;
+    --purple-soft: rgba(168, 85, 247, .16);
     --radius: 18px;
     --shadow: 0 10px 30px rgba(0, 0, 0, .35);
   }
@@ -124,6 +126,12 @@
     background: rgba(7, 11, 16, .5); border: 1px solid var(--line);
     border-radius: 12px; padding: 8px 12px; font-size: 14px; font-weight: 600;
   }
+  .smart-toggle {
+    display: flex; align-items: center; gap: 9px;
+    margin-top: 12px; padding: 10px 12px;
+    background: rgba(56, 189, 248, .07); border: 1px solid rgba(56, 189, 248, .22);
+    border-radius: 12px; font-size: 13.5px; font-weight: 600; color: #bae6fd;
+  }
   .field select {
     width: 100%; min-height: 48px; padding: 10px 13px;
     border-radius: 13px; border: 1.5px solid #2b3d55; background: #0a111b; color: var(--text);
@@ -188,6 +196,10 @@
   .chip {
     background: rgba(56, 189, 248, .1); border: 1px solid rgba(56, 189, 248, .28);
     color: #7dd3fc; border-radius: 9px; padding: 5px 9px; font-size: 13px; font-weight: 600;
+  }
+  .ev-badge {
+    border-radius: 9px; padding: 4px 8px; font-size: 12px; font-weight: 700;
+    background: var(--purple-soft); border: 1px solid rgba(168, 85, 247, .38); color: #e9d5ff;
   }
   .ai-score-badge {
     border-radius: 9px; padding: 4px 8px; font-size: 12px; font-weight: 700;
@@ -335,7 +347,7 @@
       <span class="logo" aria-hidden="true">🎯</span>
       <div>
         <strong>Double AKU</strong>
-        <small>vždy přesně 2 zápasy + The Odds API</small>
+        <small>Sharp kurzy + AI analýza · vždy 2 zápasy</small>
       </div>
     </div>
     <div class="top-actions">
@@ -355,13 +367,17 @@
       <label><input type="checkbox" data-sport-filter="basketball" checked> 🏀 Basketbal</label>
       <label><input type="checkbox" data-sport-filter="tennis" checked> 🎾 Tenis</label>
     </div>
+    <label class="smart-toggle">
+      <input type="checkbox" id="strictMode" checked>
+      <span>🛡️ Pouze top soutěže a stabilní trhy (1X, X2, Over 1.5/2.5, ML)</span>
+    </label>
     <label class="field"><span>Časové okno (max. 5 hodin)</span>
       <select id="timeWindow"><option value="2">⏱️ Do 2 hodin</option><option value="5">📅 Do 5 hodin</option></select>
     </label>
   </section>
   <section>
-    <button class="btn btn-primary" data-action="recommend" id="recommendBtn">🎯 Doporučit Double AKU (2 zápasy)</button>
-    <p class="hint">Čisté evropské kurzy z The Odds API + Gemini 3.8 Flash prověrka tipů.</p>
+    <button class="btn btn-primary" data-action="recommend" id="recommendBtn">🎯 Doporučit chytré Double AKU</button>
+    <p class="hint">Měří ostré kurzy (Pinnacle / Betfair), hledá kladnou hodnotu (+EV) a prověřuje tipy přes Gemini AI.</p>
   </section>
 
   <section id="ticketSection"></section>
@@ -369,13 +385,12 @@
   <section id="historySection"></section>
 
   <section class="card">
-    <h2>📘 Jak to funguje</h2>
+    <h2>📘 Jak vybíráme tipy s vyšší úspěšností</h2>
     <ul class="info-list">
-      <li><b>The Odds API:</b> stahuje čisté kurzy bookmakerů na výsledek (1/X/2, 1X, X2) a celozápasové góly (Over/Under).</li>
-      <li><b>Gemini AI prověrka:</b> vyhodnotí formu, sílu soupeřů a rizika každého zápasu a přidělí skóre 1–10.</li>
-      <li><b>Double AKU = přesně 2 zápasy.</b> Třetí zápas se nikdy nepřidává.</li>
-      <li><b>Reálné kurzy:</b> u obou tipů přepiš kurz z Tipsportu – součin se hned přepočítá.</li>
-      <li><b>Progrese:</b> K1 = 1 000 Kč, K2 = 50 % čistého zisku z K1, K3 = celá výhra z K2, K4 = 50 % z K2. Prohra vrací na Krok 1.</li>
+      <li><b>Sharp sázkovky (Pinnacle / Betfair):</b> aplikace porovnává nejostřejší trh s průměrem a zvýrazňuje tipy s kladnou hodnotou (<code>💎 +EV</code>).</li>
+      <li><b>Stabilní trhy:</b> ve fotbale preferuje dvojtipy (<code>1X</code>, <code>X2</code>) a <code>Over 1.5/2.5</code> v top ligách; v tenisu a basketbalu čistého vítěze bez remíz.</li>
+      <li><b>Časový rozestup:</b> upozorní, pokud vybereš dva zápasy se stejným začátkem, abys měl prostor pro reakci.</li>
+      <li><b>Double AKU = přesně 2 zápasy.</b> K1 = 1 000 Kč, K2 = 50 % čistého zisku z K1, K3 = celá výhra z K2, K4 = 50 % z K2.</li>
     </ul>
   </section>
 </main>
@@ -391,13 +406,13 @@
     <div class="field">
       <label for="theOddsKey">ODDS_API_KEY (The Odds API) <span class="key-state" id="theOddsKeyState"></span></label>
       <input id="theOddsKey" type="password" autocomplete="off" spellcheck="false" placeholder="klíč z the-odds-api.com (500 kreditů/měs. zdarma)">
-      <div class="help">Hlavní zdroj kurzů pro fotbal, basketbal i tenis + výsledky zápasů.</div>
+      <div class="help">Hlavní zdroj kurzů (včetně Pinnacle a Betfair) + kontrola výsledků.</div>
     </div>
 
     <div class="field">
       <label for="geminiKey">GEMINI_API_KEY <span class="key-state" id="geminiKeyState"></span></label>
-      <input id="geminiKey" type="password" autocomplete="off" spellcheck="false" placeholder="AIzaSy... (klíč z Google AI Studio)">
-      <div class="help">Slouží k prověřování každého zápasu (Gemini 3.8 Flash) a výpisu analýzy u karet.</div>
+      <input id="geminiKey" type="password" autocomplete="off" spellcheck="false" placeholder="AIzaSy... (volitelné – AI rozbor tipů)">
+      <div class="help">Prověřuje formu, rizika derby/pohárů a přiděluje skóre 1–10.</div>
     </div>
 
     <div class="field">
@@ -409,7 +424,7 @@
     <div class="field">
       <label for="oddsKey">API_FOOTBALL_KEY (doplňkové) <span class="key-state" id="oddsKeyState"></span></label>
       <input id="oddsKey" type="password" autocomplete="off" spellcheck="false" placeholder="volitelné – API-Sports basketbal / skóre">
-      <div class="help">Slouží jako záložní zdroj pro basketbal a kontrolu skóre.</div>
+      <div class="help">Záložní zdroj pro basketbal a kontrolu skóre.</div>
     </div>
 
     <div class="field">
@@ -454,6 +469,16 @@
     token: "GITHUB_TOKEN"
   };
 
+  // Whitelist kvalitních soutěží s vysokou předvídatelností a likviditou
+  const TOP_SOCCER_PREFIXES = [
+    "soccer_epl", "soccer_spain_la_liga", "soccer_germany_bundesliga",
+    "soccer_italy_serie_a", "soccer_france_ligue_one", "soccer_netherlands_eredivisie",
+    "soccer_portugal_primeira_liga", "soccer_belgium_first_div", "soccer_czech",
+    "soccer_uefa_champs", "soccer_uefa_europa", "soccer_uefa_nations",
+    "soccer_fifa_world_cup", "soccer_england_championship", "soccer_germany_bundesliga2"
+  ];
+  const SHARP_BOOKMAKERS = new Set(["pinnacle", "betfair_ex_eu", "matchbook", "marathonbet"]);
+
   const state = {
     history: [],
     sha: null,
@@ -479,6 +504,8 @@
     document.querySelectorAll("[data-sport-filter]").forEach(el => { el.checked = chosen.includes(el.dataset.sportFilter); });
     localStorage.setItem("SPORT_FILTERS_V2", "1");
     $("#timeWindow").value = Math.min(5, Number(localStorage.getItem("TIME_WINDOW")) || 2);
+    const savedStrict = localStorage.getItem("STRICT_MODE");
+    if (savedStrict !== null) $("#strictMode").checked = savedStrict === "1";
   } catch (e) {}
 
   function round2(value) {
@@ -544,7 +571,7 @@
     el.textContent = message;
     el.className = "show " + (type || "");
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { el.className = ""; }, String(message).length > 110 ? 10000 : 3600);
+    toastTimer = setTimeout(() => { el.className = ""; }, String(message).length > 110 ? 10000 : 3800);
   }
 
   function setBusy(button, busy, labelBusy, labelIdle) {
@@ -829,19 +856,19 @@
     return true;
   }
 
-  /* ---------- Prověrka přes Gemini 3.8 Flash ---------- */
+  /* ---------- Prověrka přes Gemini (čistý REST bez problematických hlaviček) ---------- */
 
   async function verifyCandidatesWithGemini(candidates) {
-    const key = lsGet(LS.gemini).trim();
-    if (!key) {
+    const rawKey = lsGet(LS.gemini);
+    const key = String(rawKey || "").replace(/[^A-Za-z0-9_\-]/g, "");
+    if (!key || !candidates.length) {
       return candidates.map(c => Object.assign({}, c, {
         ai_score: null,
-        ai_error: true,
-        ai_reason: "Chybí GEMINI_API_KEY v nastavení (⚙️).",
+        ai_error: false,
+        ai_reason: "",
         ai_keep: true
       }));
     }
-    if (!candidates.length) return [];
 
     const listForPrompt = candidates.slice(0, 7).map((c, idx) => ({
       index: idx,
@@ -850,35 +877,39 @@
       match: c.match,
       tip: c.selection,
       odds: c.odds,
-      prob_pct: +(Number(c.probability) * 100).toFixed(1),
+      sharp_prob_pct: +(Number(c.probability) * 100).toFixed(1),
+      value_edge_pct: +(Number(c.edge || 0) * 100).toFixed(1),
       live: c.is_live ? (c.live_label || "LIVE") : "Před zápasem"
     }));
 
     const prompt =
-      "Jsi sportovní analytik pro sázení Double AKU. Prověř kandidáty (forma, síla týmů/hráčů, kvalita ligy, riziko remízy). " +
-      "Vrať VÝHRADNĚ čisté JSON pole objektů:\n" +
+      "Jsi profesionální sportovní analytik pro konzervativní sázení Double AKU. " +
+      "Prověř následující kandidáty (síla týmů/hráčů, kvalita ligy, riziko remízy u čisté výhry, pohárové rotace). " +
+      "Odpověz VÝHRADNĚ čistým JSON polem objektů:\n" +
       '[{"index": 0, "score": 8, "keep": true, "reason": "Stručná česká analýza do 130 znaků."}]\n' +
-      "Žádný markdown ani text okolo.\n\n" + JSON.stringify(listForPrompt);
+      "Pravidla: score 1–10 (10 = nejvyšší důvěra), keep = false pro rizikové pasti. Žádný markdown ani text okolo.\n\n" +
+      JSON.stringify(listForPrompt);
 
-    const models = ["gemini-3.8-flash", "gemini-3.8-flash-lite", "gemini-3.0-flash"];
+    const models = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-4-hydrogen"];
     const errors = [];
 
     for (const model of models) {
       try {
-        const genConfig = {
-          temperature: 0.2,
-          maxOutputTokens: 4096,
-          responseMimeType: "application/json"
-        };
-
         const res = await fetch(
           "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent?key=" + encodeURIComponent(key),
           {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: genConfig })
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: prompt }] }],
+              generationConfig: {
+                maxOutputTokens: 2048,
+                responseMimeType: "application/json"
+              }
+            })
           }
         );
+
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
           const apiMsg = data?.error?.message || ("HTTP " + res.status);
@@ -889,18 +920,13 @@
         if (!rawText.trim()) throw new Error(model + ": prázdná odpověď");
         const matchArr = rawText.match(/\[[\s\S]*\]/);
         const reviews = JSON.parse(matchArr ? matchArr[0] : rawText);
-        if (!Array.isArray(reviews)) throw new Error(model + ": neplatný formát JSON");
+        if (!Array.isArray(reviews)) throw new Error(model + ": neplatný JSON");
 
         const byIndex = new Map(reviews.map(r => [Number(r.index), r]));
         const enriched = candidates.slice(0, 7).map((c, idx) => {
           const rev = byIndex.get(idx);
           if (!rev) {
-            return Object.assign({}, c, {
-              ai_score: 6,
-              ai_error: false,
-              ai_reason: "Tržní pravděpodobnost " + (Number(c.probability) * 100).toFixed(1) + " %.",
-              ai_keep: true
-            });
+            return Object.assign({}, c, { ai_score: 6, ai_error: false, ai_reason: "", ai_keep: true });
           }
           return Object.assign({}, c, {
             ai_score: Math.min(10, Math.max(1, Number(rev.score) || 6)),
@@ -911,18 +937,22 @@
         });
         const kept = enriched.filter(x => x.ai_keep);
         const finalPool = kept.length >= 2 ? kept : enriched;
-        finalPool.sort((a, b) => (b.ai_score - a.ai_score) || ((b.probability || 0) - (a.probability || 0)));
+        finalPool.sort((a, b) => {
+          const scoreA = (a.ai_score || 6) * 0.04 + (a.probability || 0) + (a.edge || 0) * 1.5;
+          const scoreB = (b.ai_score || 6) * 0.04 + (b.probability || 0) + (b.edge || 0) * 1.5;
+          return scoreB - scoreA;
+        });
         return finalPool;
       } catch (err) {
         errors.push(String(err.message || err));
       }
     }
 
-    const reasonText = errors.length ? errors[0].slice(0, 180) : "neznámá chyba API";
+    const reasonText = errors.length ? errors[0].slice(0, 170) : "síťová chyba";
     return candidates.map(c => Object.assign({}, c, {
       ai_score: null,
       ai_error: true,
-      ai_reason: "Gemini chyba: " + reasonText,
+      ai_reason: "Gemini nedostupné (" + reasonText + ") – řazeno podle Sharp pravděpodobnosti.",
       ai_keep: true
     }));
   }
@@ -931,12 +961,12 @@
 
   async function fetchTheOddsApiEvents(enabled, windowHours) {
     const key = lsGet(LS.theOdds).trim();
-    if (!key) throw new Error("Chybí ODDS_API_KEY (The Odds API) – otevři Nastavení ⚙️ a vlož svůj bezplatný klíč z the-odds-api.com.");
+    if (!key) throw new Error("Chybí ODDS_API_KEY (The Odds API) – otevři Nastavení ⚙️ a vlož klíč z the-odds-api.com.");
 
     const now = Date.now();
     const minStart = now + 5 * 60 * 1000;
     const maxStart = now + Math.min(5, Number(windowHours) || 5) * 3600000;
-    const liveStartLimit = now - 2.2 * 3600000;
+    const liveStartLimit = now - 2.0 * 3600000;
 
     const url = new URL("https://api.the-odds-api.com/v4/sports/upcoming/odds");
     url.searchParams.set("apiKey", key);
@@ -988,6 +1018,8 @@
 
       const bookmakers = [];
       for (const bm of ev.bookmakers || []) {
+        const bmKey = String(bm.key || "").toLowerCase();
+        const isSharp = SHARP_BOOKMAKERS.has(bmKey);
         const markets = [];
         for (const m of bm.markets || []) {
           if (m.key === "h2h") {
@@ -1009,7 +1041,7 @@
             }
           }
         }
-        if (markets.length) bookmakers.push({ title: bm.title || bm.key || "", markets });
+        if (markets.length) bookmakers.push({ key: bmKey, isSharp, title: bm.title || bmKey, markets });
       }
 
       if (!bookmakers.length) continue;
@@ -1116,7 +1148,7 @@
           }
           if (outcomes.length >= 2) markets.push({ key: "h2h", outcomes });
         }
-        if (markets.length) bookmakers.push({ title: bookmaker.name || "", markets });
+        if (markets.length) bookmakers.push({ key: "apisports", isSharp: false, title: bookmaker.name || "", markets });
       }
       if (bookmakers.length) {
         events.push({
@@ -1211,7 +1243,7 @@
         commence_time: new Date(Number.isFinite(at) ? at : now).toISOString(),
         sport_title: row.tournament_name || row.event_type_type || "Tenis",
         sport_key: "tennis_api",
-        bookmakers: [{ title: "API Tennis", markets: [{ key: "h2h", outcomes: [{ name: home, price: h }, { name: away, price: a }] }] }],
+        bookmakers: [{ key: "apitennis", isSharp: false, title: "API Tennis", markets: [{ key: "h2h", outcomes: [{ name: home, price: h }, { name: away, price: a }] }] }],
         is_live: live,
         live_label: live ? (liveRowScore.event_status || "LIVE") + liveScoreStr : "",
         home_score: null,
@@ -1225,99 +1257,185 @@
     return [...document.querySelectorAll("[data-sport-filter]:checked")].map(el => el.dataset.sportFilter);
   }
 
+  function isStrictMode() {
+    const el = $("#strictMode");
+    return el ? el.checked : true;
+  }
+
   function sportAllowed(key, title, enabled) {
     const k = String(key || "").toLowerCase();
-    if (k.startsWith("soccer_")) return enabled.includes("soccer");
+    if (k.startsWith("soccer_")) {
+      if (!enabled.includes("soccer")) return false;
+      if (isStrictMode()) {
+        // Vyloučit poháry a nižší exotické soutěže
+        if (/cup|pokal|trophy|friendly/i.test(k + " " + title)) return false;
+        const isTop = TOP_SOCCER_PREFIXES.some(prefix => k.startsWith(prefix));
+        if (!isTop) return false;
+      }
+      return true;
+    }
     if (k.startsWith("tennis_")) return enabled.includes("tennis");
     if (k.startsWith("basketball_")) return enabled.includes("basketball");
     return false;
   }
 
+  /* ---------- Výpočet Sharp pravděpodobnosti a +EV hodnoty ---------- */
+
   function eventOutcomes(event) {
-    const averages = new Map();
-    const counts = new Map();
-    const totalAverages = new Map();
-    const totalCounts = new Map();
-    for (const bookmaker of event.bookmakers || []) for (const market of bookmaker.markets || []) {
-      const isH2h = market.key === "h2h";
-      const totalMatch = String(market.key || "").match(/^totals_(.+)$/);
-      if (!isH2h && !totalMatch) continue;
-      for (const outcome of market.outcomes || []) {
-        const price = Number(outcome.price);
-        if (!(price > 1)) continue;
-        if (isH2h) {
-          averages.set(outcome.name, (averages.get(outcome.name) || 0) + price);
-          counts.set(outcome.name, (counts.get(outcome.name) || 0) + 1);
-        } else {
-          totalAverages.set(outcome.name, (totalAverages.get(outcome.name) || 0) + price);
-          totalCounts.set(outcome.name, (totalCounts.get(outcome.name) || 0) + 1);
+    const averages = new Map(), counts = new Map();
+    const sharpSum = new Map(), sharpCnt = new Map();
+    const totalAverages = new Map(), totalCounts = new Map();
+    const sharpTotalSum = new Map(), sharpTotalCnt = new Map();
+
+    for (const bookmaker of event.bookmakers || []) {
+      const isSharp = !!bookmaker.isSharp;
+      for (const market of bookmaker.markets || []) {
+        const isH2h = market.key === "h2h";
+        const totalMatch = String(market.key || "").match(/^totals_(.+)$/);
+        if (!isH2h && !totalMatch) continue;
+        for (const outcome of market.outcomes || []) {
+          const price = Number(outcome.price);
+          if (!(price > 1)) continue;
+          if (isH2h) {
+            averages.set(outcome.name, (averages.get(outcome.name) || 0) + price);
+            counts.set(outcome.name, (counts.get(outcome.name) || 0) + 1);
+            if (isSharp) {
+              sharpSum.set(outcome.name, (sharpSum.get(outcome.name) || 0) + price);
+              sharpCnt.set(outcome.name, (sharpCnt.get(outcome.name) || 0) + 1);
+            }
+          } else {
+            totalAverages.set(outcome.name, (totalAverages.get(outcome.name) || 0) + price);
+            totalCounts.set(outcome.name, (totalCounts.get(outcome.name) || 0) + 1);
+            if (isSharp) {
+              sharpTotalSum.set(outcome.name, (sharpTotalSum.get(outcome.name) || 0) + price);
+              sharpTotalCnt.set(outcome.name, (sharpTotalCnt.get(outcome.name) || 0) + 1);
+            }
+          }
         }
       }
     }
-    for (const [name,total] of averages) averages.set(name,total/counts.get(name));
-    for (const [name,total] of totalAverages) totalAverages.set(name,total/totalCounts.get(name));
-    const implied = [...averages.entries()].map(([name,odds])=>[name,1/odds]);
-    const sum = implied.reduce((n,x)=>n+x[1],0);
-    const probs = new Map(implied.map(([name,p])=>[name,sum?p/sum:0]));
-    const lines = new Set([...totalAverages.keys()].map(name => (name.match(/^(?:over|under) (.+)$/i)||[])[1]).filter(Boolean));
+
+    for (const [name, total] of averages) averages.set(name, total / counts.get(name));
+    for (const [name, total] of sharpSum) sharpSum.set(name, total / sharpCnt.get(name));
+    for (const [name, total] of totalAverages) totalAverages.set(name, total / totalCounts.get(name));
+    for (const [name, total] of sharpTotalSum) sharpTotalSum.set(name, total / sharpTotalCnt.get(name));
+
+    // Výpočet pravděpodobnosti primárně ze Sharp sázkovek (pokud existují), jinak z průměru
+    const baseSource = sharpSum.size >= 2 ? sharpSum : averages;
+    const implied = [...baseSource.entries()].map(([name, odds]) => [name, 1 / odds]);
+    const sum = implied.reduce((n, x) => n + x[1], 0);
+    const probs = new Map(implied.map(([name, p]) => [name, sum ? p / sum : 0]));
+
+    // Edge (+EV) = skutečná Sharp pravděpodobnost minus implikovaná pravděpodobnost běžného trhu
+    const edges = new Map();
+    for (const [name, trueProb] of probs.entries()) {
+      const mktOdds = averages.get(name) || 0;
+      const mktProb = mktOdds > 1 ? 1 / mktOdds : trueProb;
+      edges.set(name, trueProb - mktProb);
+    }
+
+    const lines = new Set([...totalAverages.keys()].map(name => (name.match(/^(?:over|under) (.+)$/i) || [])[1]).filter(Boolean));
     const totals = [...lines].map(line => {
-      const over=totalAverages.get("over "+line)||0, under=totalAverages.get("under "+line)||0;
-      const overP=over>1?1/over:0, underP=under>1?1/under:0, totalP=overP+underP;
-      return { line:Number(line), over, under, overProb:totalP?overP/totalP:0, underProb:totalP?underP/totalP:0 };
+      const over = totalAverages.get("over " + line) || 0;
+      const under = totalAverages.get("under " + line) || 0;
+      const sOver = sharpTotalSum.get("over " + line) || over;
+      const sUnder = sharpTotalSum.get("under " + line) || under;
+      const overP = sOver > 1 ? 1 / sOver : 0;
+      const underP = sUnder > 1 ? 1 / sUnder : 0;
+      const totalP = overP + underP;
+      const trueOverProb = totalP ? overP / totalP : 0;
+      const trueUnderProb = totalP ? underP / totalP : 0;
+      return {
+        line: Number(line),
+        over,
+        under,
+        overProb: trueOverProb,
+        underProb: trueUnderProb,
+        overEdge: over > 1 ? trueOverProb - (1 / over) : 0,
+        underEdge: under > 1 ? trueUnderProb - (1 / under) : 0
+      };
     });
-    return { averages, probs, totals };
+
+    return { averages, probs, edges, totals, hasSharp: sharpSum.size >= 2 };
   }
 
   async function fetchCandidates(minOdds, maxOdds, exclude) {
     const enabled = selectedSports();
     if (!enabled.length) throw new Error("Zapni alespoň jeden sport.");
     const windowHours = Math.min(5, Math.max(1, Number($("#timeWindow").value || 2)));
-    const cacheKey = "theodds-" + enabled.slice().sort().join(",") + "-" + windowHours;
+    const strict = isStrictMode();
+    const cacheKey = "theodds-" + enabled.slice().sort().join(",") + "-" + windowHours + "-" + (strict ? "1" : "0");
     const cached = oddsCache.get(cacheKey);
     let events;
-    if (cached && Date.now()-cached.at < 2*60*1000) events=cached.data;
-    else { events=await fetchOddsEvents(enabled,windowHours); oddsCache.set(cacheKey,{at:Date.now(),data:events}); }
+    if (cached && Date.now() - cached.at < 2 * 60 * 1000) events = cached.data;
+    else { events = await fetchOddsEvents(enabled, windowHours); oddsCache.set(cacheKey, { at: Date.now(), data: events }); }
 
-    const now=Date.now(), start=now+5*60*1000, limit=now+windowHours*3600000, candidates=[];
+    const now = Date.now(), start = now + 5 * 60 * 1000, limit = now + windowHours * 3600000, candidates = [];
     const diagnostics = state.fetchDiagnostics || {};
-    diagnostics.requestedMin = Number(minOdds)||1.10;
-    diagnostics.requestedMax = Number(maxOdds)||1.72;
+    diagnostics.requestedMin = Number(minOdds) || 1.10;
+    diagnostics.requestedMax = Number(maxOdds) || 1.72;
     diagnostics.allowed = 0;
     diagnostics.candidates = 0;
 
     for (const event of events) {
-      const sportKey=event.sport_key||"", title=event.sport_title||sportKey;
-      if (!sportAllowed(sportKey,title,enabled)) continue;
+      const sportKey = event.sport_key || "", title = event.sport_title || sportKey;
+      if (!sportAllowed(sportKey, title, enabled)) continue;
       diagnostics.allowed++;
-      const kickoff=Date.parse(event.commence_time||"");
-      const liveTooOld=event.is_live&&kickoff<now-3*3600000;
-      if (!Number.isFinite(kickoff)||liveTooOld||(!event.is_live&&(kickoff<start||kickoff>limit))) continue;
-      const home=event.home_team||"", away=event.away_team||"";
-      if (!home||!away||filterExcluded([{home,away}],exclude).length===0) continue;
+      const kickoff = Date.parse(event.commence_time || "");
+      const liveTooOld = event.is_live && kickoff < now - 2.2 * 3600000;
+      if (!Number.isFinite(kickoff) || liveTooOld || (!event.is_live && (kickoff < start || kickoff > limit))) continue;
+      const home = event.home_team || "", away = event.away_team || "";
+      if (!home || !away || filterExcluded([{ home, away }], exclude).length === 0) continue;
 
-      const {averages,probs,totals}=eventOutcomes(event);
-      const sport=sportKey.startsWith("soccer_")?"soccer":sportKey.startsWith("tennis_")?"tennis":"basketball";
-      const options=[];
-      const oddsMin=Math.max(1.01,Number(minOdds)||1.10);
-      const oddsMax=Math.max(oddsMin,Number(maxOdds)||1.72);
+      const { averages, probs, edges, totals, hasSharp } = eventOutcomes(event);
+      const sport = sportKey.startsWith("soccer_") ? "soccer" : sportKey.startsWith("tennis_") ? "tennis" : "basketball";
+      const options = [];
+      const oddsMin = Math.max(1.01, Number(minOdds) || 1.10);
+      const oddsMax = Math.max(oddsMin, Number(maxOdds) || 1.72);
 
-      if (sport==="soccer") {
-        const h=averages.get(home)||0,d=averages.get("Draw")||0,a=averages.get(away)||0;
-        const ph=probs.get(home)||0,pd=probs.get("Draw")||0,pa=probs.get(away)||0;
-        if(h>=oddsMin&&h<=oddsMax) options.push({selection:"Výhra domácích (1)",odds:h,prob:ph});
-        if(a>=oddsMin&&a<=oddsMax) options.push({selection:"Výhra hostů (2)",odds:a,prob:pa});
-        const oneX=h>1&&d>1?1/((1/h)+(1/d)):0;
-        const xTwo=d>1&&a>1?1/((1/d)+(1/a)):0;
-        if(oneX>=oddsMin&&oneX<=oddsMax)options.push({selection:"Neprohra domácích (1X)",odds:oneX,prob:ph+pd});
-        if(xTwo>=oddsMin&&xTwo<=oddsMax)options.push({selection:"Neprohra hostů (X2)",odds:xTwo,prob:pd+pa});
+      if (sport === "soccer") {
+        const h = averages.get(home) || 0, d = averages.get("Draw") || 0, a = averages.get(away) || 0;
+        const ph = probs.get(home) || 0, pd = probs.get("Draw") || 0, pa = probs.get(away) || 0;
+        const eh = edges.get(home) || 0, ed = edges.get("Draw") || 0, ea = edges.get(away) || 0;
+
+        // Dvojtipy (1X / X2) mají nejvyšší stabilitu a ochranu proti remíze
+        const oneX = h > 1 && d > 1 ? 1 / ((1 / h) + (1 / d)) : 0;
+        const xTwo = d > 1 && a > 1 ? 1 / ((1 / d) + (1 / a)) : 0;
+        if (oneX >= oddsMin && oneX <= oddsMax) options.push({ selection: "Neprohra domácích (1X)", odds: oneX, prob: ph + pd, edge: eh + ed, stability: 0.03 });
+        if (xTwo >= oddsMin && xTwo <= oddsMax) options.push({ selection: "Neprohra hostů (X2)", odds: xTwo, prob: pd + pa, edge: ed + ea, stability: 0.03 });
+
+        if (!strict) {
+          if (h >= oddsMin && h <= oddsMax) options.push({ selection: "Výhra domácích (1)", odds: h, prob: ph, edge: eh, stability: 0 });
+          if (a >= oddsMin && a <= oddsMax) options.push({ selection: "Výhra hostů (2)", odds: a, prob: pa, edge: ea, stability: 0 });
+        } else {
+          // Ve striktním režimu brát čistou výhru jen u silných domácích favoritů
+          if (h >= oddsMin && h <= 1.58) options.push({ selection: "Výhra domácích (1)", odds: h, prob: ph, edge: eh, stability: 0.01 });
+        }
+
         for (const total of (totals || [])) {
-          if (total.over>=oddsMin&&total.over<=oddsMax) options.push({selection:"Over "+total.line+" gólů",odds:total.over,prob:total.overProb});
-          if (total.under>=oddsMin&&total.under<=oddsMax) options.push({selection:"Under "+total.line+" gólů",odds:total.under,prob:total.underProb});
+          // V přísném režimu povolit jen čisté gólové hranice 1.5, 2.5 nebo 3.5 (ne čtvrtinové asijské 3.75)
+          const isCleanLine = [1.5, 2.5, 3.5].includes(total.line);
+          if (strict && !isCleanLine) continue;
+
+          if (total.over >= oddsMin && total.over <= oddsMax) {
+            options.push({ selection: "Over " + total.line + " gólů", odds: total.over, prob: total.overProb, edge: total.overEdge, stability: total.line === 1.5 ? 0.025 : 0.01 });
+          }
+          if (!strict && total.under >= oddsMin && total.under <= oddsMax) {
+            options.push({ selection: "Under " + total.line + " gólů", odds: total.under, prob: total.underProb, edge: total.underEdge, stability: 0 });
+          }
         }
       } else {
-        for(const team of [home,away]) {
-          const odds=averages.get(team)||0,prob=probs.get(team)||0;
-          if(odds>=oddsMin&&odds<=oddsMax)options.push({selection:(team===home?"Výhra domácích (1)":"Výhra hostů (2)"),odds,prob});
+        for (const team of [home, away]) {
+          const odds = averages.get(team) || 0, prob = probs.get(team) || 0, edge = edges.get(team) || 0;
+          if (odds >= oddsMin && odds <= oddsMax) {
+            options.push({
+              selection: team === home ? "Výhra domácích (1)" : "Výhra hostů (2)",
+              odds,
+              prob,
+              edge,
+              stability: 0.025 // Bez remíz v tenisu/basketu
+            });
+          }
         }
       }
 
@@ -1326,18 +1444,33 @@
       );
 
       if (!validOptions.length) continue;
-      validOptions.sort((a,b)=>b.prob-a.prob);
-      const choice=validOptions[0];
+
+      // Kombinované skóre kvality: Sharp pravděpodobnost + bonus za +EV + bonus za stabilitu trhu
+      validOptions.sort((a, b) => (b.prob + (b.edge * 1.2) + b.stability) - (a.prob + (a.edge * 1.2) + a.stability));
+      const choice = validOptions[0];
       candidates.push({
-        home,away,match:home+" vs "+away,league:title,sport,sport_key:sportKey,
-        fixture_id:event.fixture_id||null,is_live:!!event.is_live,live_label:event.live_label||"",
-        selection:choice.selection,odds:round2(choice.odds),probability:choice.prob,
-        commence:event.commence_time||"",commence_time:event.commence_time||""
+        home,
+        away,
+        match: home + " vs " + away,
+        league: title,
+        sport,
+        sport_key: sportKey,
+        fixture_id: event.fixture_id || null,
+        is_live: !!event.is_live,
+        live_label: event.live_label || "",
+        selection: choice.selection,
+        odds: round2(choice.odds),
+        probability: choice.prob,
+        edge: choice.edge,
+        has_sharp: hasSharp,
+        quality_score: choice.prob + (choice.edge * 1.2) + choice.stability,
+        commence: event.commence_time || "",
+        commence_time: event.commence_time || ""
       });
       diagnostics.candidates++;
     }
     state.fetchDiagnostics = diagnostics;
-    return filterExcluded(candidates,exclude);
+    return filterExcluded(candidates, exclude);
   }
 
   function localDateOffset(days) {
@@ -1361,7 +1494,7 @@
 
   function pickPair(pool, targetProduct) {
     const usable = pool.filter(c => Number(c.odds) > 1 && Number(c.probability) > 0)
-      .sort((a, b) => b.probability - a.probability).slice(0, 120);
+      .sort((a, b) => (b.quality_score || b.probability) - (a.quality_score || a.probability)).slice(0, 120);
 
     let best = null;
     let bestScore = Infinity;
@@ -1374,7 +1507,7 @@
         const probability = usable[i].probability * usable[j].probability;
         const inTargetBand = product >= 1.90 && product <= 2.50;
         const bestInBand = best && best[0].odds * best[1].odds >= 1.90 && best[0].odds * best[1].odds <= 2.50;
-        if ((!bestInBand && inTargetBand) || (inTargetBand === bestInBand && (probability > bestProbability + 1e-9 || (Math.abs(probability-bestProbability)<=1e-9 && score<bestScore)))) {
+        if ((!bestInBand && inTargetBand) || (inTargetBand === bestInBand && (probability > bestProbability + 1e-9 || (Math.abs(probability - bestProbability) <= 1e-9 && score < bestScore)))) {
           bestScore = score; bestProbability = probability; best = [usable[i], usable[j]];
         }
       }
@@ -1383,6 +1516,11 @@
   }
 
   function toLeg(candidate) {
+    const sharpNote = candidate.has_sharp
+      ? "Sharp pravděpodobnost " + (Number(candidate.probability) * 100).toFixed(1) + " %" +
+        (candidate.edge > 0.005 ? " (+EV +" + (candidate.edge * 100).toFixed(1) + " %)" : "")
+      : "Tržní pravděpodobnost " + (Number(candidate.probability) * 100).toFixed(1) + " %";
+
     return {
       match: candidate.match,
       league: candidate.league,
@@ -1390,9 +1528,11 @@
       odds: round2(candidate.odds),
       real_odds: round2(candidate.odds),
       api_odds: round2(candidate.odds),
-      confidence_reason: candidate.ai_reason || ("Tržní pravděpodobnost " + (Number(candidate.probability) * 100).toFixed(1) + " % (The Odds API)."),
+      confidence_reason: candidate.ai_reason || sharpNote,
       ai_score: candidate.ai_score || null,
       ai_error: !!candidate.ai_error,
+      edge: candidate.edge || 0,
+      has_sharp: !!candidate.has_sharp,
       probability: candidate.probability || 0,
       sport: candidate.sport || "soccer",
       sport_key: candidate.sport_key || "",
@@ -1408,53 +1548,52 @@
     if (latestPending()) { toast("Aktivní tiket už existuje – počkej na jeho vyhodnocení.", "err"); return; }
     const button = $("#recommendBtn");
     state.busy = true;
-    setBusy(button, true, "Stahuji kurzy…", "🎯 Doporučit Double AKU (2 zápasy)");
+    setBusy(button, true, "Analyzuji Sharp kurzy…", "🎯 Doporučit chytré Double AKU");
     try {
       const pastMatches = getHistoryMatchesExclude();
-      const rawPool = await fetchCandidates(1.35, 1.72, pastMatches);
-      rawPool.sort((a,b)=>(Number(b.probability)||0)-(Number(a.probability)||0));
+      const rawPool = await fetchCandidates(1.32, 1.72, pastMatches);
+      rawPool.sort((a, b) => (Number(b.quality_score) || 0) - (Number(a.quality_score) || 0));
 
       if (rawPool.length < 2) {
         const d = state.fetchDiagnostics || {};
         throw new Error(
-          "V okně " + $("#timeWindow").value + "h nejsou alespoň 2 vhodné tipy v pásmu 1.35–1.72 (načteno " +
-          (d.totalRows || 0) + " událostí, v okně " + (d.inWindow || 0) + "). Zkus přepnout okno na 5 hodin."
+          "V okně " + $("#timeWindow").value + "h nejsou alespoň 2 kvalitní tipy (načteno " +
+          (d.totalRows || 0) + " událostí). Zkus přepnout okno na 5 hodin nebo odškrtnout přísný režim."
         );
       }
 
-      setBusy(button, true, "🤖 Gemini prověřuje tipy…", "🎯 Doporučit Double AKU (2 zápasy)");
+      if (lsGet(LS.gemini).trim()) {
+        setBusy(button, true, "🤖 Gemini prověřuje tipy…", "🎯 Doporučit chytré Double AKU");
+      }
       const analyzedPool = await verifyCandidatesWithGemini(rawPool);
       state.candidates = analyzedPool.slice(0, 5);
       state.selectedCandidates = [];
       state.ticket = null;
 
       renderCandidates();
-      $("#ticketSection").scrollIntoView({behavior:"smooth",block:"start"});
-      const aiOk = state.candidates.some(c => c.ai_score != null);
-      const aiErr = state.candidates.find(c => c.ai_error);
-      if (aiOk) {
-        toast("🤖 Gemini prověřilo " + state.candidates.length + " tipů. Vyber přesně dva.", "ok");
-      } else {
-        toast(aiErr ? aiErr.ai_reason : "Gemini nedostupné – seřazeno podle kurzů.", "err");
-      }
-    } catch(error) {
+      $("#ticketSection").scrollIntoView({ behavior: "smooth", block: "start" });
+      toast("Vybráno " + state.candidates.length + " nejkvalitnějších tipů podle Sharp kurzů. Zvol 2.", "ok");
+    } catch (error) {
       toast(error.message, "err");
       if (/ODDS_API_KEY/.test(error.message)) openSettings();
     } finally {
       state.busy = false;
-      setBusy(button, false, "Stahuji kurzy…", "🎯 Doporučit Double AKU (2 zápasy)");
+      setBusy(button, false, "Analyzuji kurzy…", "🎯 Doporučit chytré Double AKU");
       updateRecommendationLock();
     }
   }
 
   function renderCandidates() {
-    const section=$("#ticketSection");
-    const selected=state.selectedCandidates;
-    const cards=state.candidates.map((c,i)=>{
-      const isSelected=selected.includes(i);
-      const time=c.commence_time?new Date(c.commence_time).toLocaleString("cs-CZ",{hour:"2-digit",minute:"2-digit",day:"2-digit",month:"2-digit"}):"";
-      const pct=(Number(c.probability)*100).toFixed(1);
-      const sport=c.sport==="soccer"?"⚽ Fotbal":c.sport==="tennis"?"🎾 Tenis":"🏀 Basket";
+    const section = $("#ticketSection");
+    const selected = state.selectedCandidates;
+    const cards = state.candidates.map((c, i) => {
+      const isSelected = selected.includes(i);
+      const time = c.commence_time ? new Date(c.commence_time).toLocaleString("cs-CZ", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" }) : "";
+      const pct = (Number(c.probability) * 100).toFixed(1);
+      const sport = c.sport === "soccer" ? "⚽ Fotbal" : c.sport === "tennis" ? "🎾 Tenis" : "🏀 Basket";
+      const evBadge = c.edge > 0.004
+        ? '<span class="ev-badge">💎 +EV +' + (c.edge * 100).toFixed(1) + '%</span>'
+        : "";
       const aiBadge = c.ai_score != null
         ? '<span class="ai-score-badge ' + (c.ai_score >= 7 ? "ai-score-high" : "ai-score-mid") + '">🤖 ' + c.ai_score + '/10</span>'
         : "";
@@ -1462,44 +1601,51 @@
         ? '<div class="ai-reason-box' + (c.ai_error ? ' err' : '') + '">' + (c.ai_error ? '⚠️ ' : '🤖 ') + esc(c.ai_reason) + '</div>'
         : "";
 
-      return '<article class="leg candidate-card" style="border-color:'+(isSelected?"#22c55e":"var(--line)")+'">'+
-        '<div class="leg-top"><span class="leg-num">Možnost '+(i+1)+'</span><span class="league">'+esc(sport+" · "+c.league)+'</span></div>'+
-        '<div class="match">'+esc(c.match)+'</div>'+
-        '<div class="sel-row"><span class="chip">'+esc(c.selection)+'</span><span class="api-odds">Kurz '+fmtOdds(c.odds)+'</span>'+aiBadge+'</div>'+
-        aiReason+
-        '<div class="muted small">Odhad pravděpodobnosti: <b>'+pct+' %</b> · '+esc(time)+'</div>'+
-        '<div class="countdown small" data-countdown data-start="'+esc(c.commence_time||"")+'" data-live="'+(c.is_live?"true":"false")+'" data-livelabel="'+esc(c.live_label||"")+'">'+esc(countdownText(c.commence_time,c.is_live,c.live_label))+'</div>'+
-        '<button class="btn '+(isSelected?"btn-green":"btn-ghost")+'" style="margin-top:10px" data-action="select-candidate" data-index="'+i+'">'+(isSelected?"✓ Vybráno":"＋ Vybrat tip")+'</button>'+
+      return '<article class="leg candidate-card" style="border-color:' + (isSelected ? "#22c55e" : "var(--line)") + '">' +
+        '<div class="leg-top"><span class="leg-num">Možnost ' + (i + 1) + '</span><span class="league">' + esc(sport + " · " + c.league) + '</span></div>' +
+        '<div class="match">' + esc(c.match) + '</div>' +
+        '<div class="sel-row"><span class="chip">' + esc(c.selection) + '</span><span class="api-odds">Kurz ' + fmtOdds(c.odds) + '</span>' + evBadge + aiBadge + '</div>' +
+        aiReason +
+        '<div class="muted small">' + (c.has_sharp ? 'Sharp šance: ' : 'Odhad šance: ') + '<b>' + pct + ' %</b> · ' + esc(time) + '</div>' +
+        '<div class="countdown small" data-countdown data-start="' + esc(c.commence_time || "") + '" data-live="' + (c.is_live ? "true" : "false") + '" data-livelabel="' + esc(c.live_label || "") + '">' + esc(countdownText(c.commence_time, c.is_live, c.live_label)) + '</div>' +
+        '<button class="btn ' + (isSelected ? "btn-green" : "btn-ghost") + '" style="margin-top:10px" data-action="select-candidate" data-index="' + i + '">' + (isSelected ? "✓ Vybráno" : "＋ Vybrat tip") + '</button>' +
       '</article>';
     }).join("");
-    section.innerHTML='<section class="card"><div class="ticket-head"><h2>📋 Doporučené tipy</h2><span class="pill">'+selected.length+'/2 vybráno</span></div>'+
-      '<p class="muted small">Seřazeno podle Gemini AI a tržní pravděpodobnosti. Vyber dvě různé události.</p>'+cards+
+    section.innerHTML = '<section class="card"><div class="ticket-head"><h2>📋 Nejkvalitnější tipy</h2><span class="pill">' + selected.length + '/2 vybráno</span></div>' +
+      '<p class="muted small">Seřazeno podle Sharp pravděpodobnosti (Pinnacle/Betfair), hodnoty +EV a stability trhu.</p>' + cards +
       '<button class="btn btn-ghost" data-action="clear-candidates">Zrušit výběr</button></section>';
   }
 
   function selectCandidate(index) {
     if (!Number.isInteger(index) || !state.candidates[index]) return;
-    if (state.selectedCandidates.includes(index)) state.selectedCandidates=state.selectedCandidates.filter(i=>i!==index);
+    if (state.selectedCandidates.includes(index)) state.selectedCandidates = state.selectedCandidates.filter(i => i !== index);
     else {
-      if (state.selectedCandidates.length>=2) { toast("Vybrat lze přesně dva tipy.", "err"); return; }
-      if (state.selectedCandidates.length===1) {
-        const other=state.candidates[state.selectedCandidates[0]];
-        if (sameMatch(other.home,other.away,state.candidates[index].home,state.candidates[index].away)) { toast("Vyber dvě různé události.", "err"); return; }
+      if (state.selectedCandidates.length >= 2) { toast("Vybrat lze přesně dva tipy.", "err"); return; }
+      if (state.selectedCandidates.length === 1) {
+        const other = state.candidates[state.selectedCandidates[0]];
+        if (sameMatch(other.home, other.away, state.candidates[index].home, state.candidates[index].away)) { toast("Vyber dvě různé události.", "err"); return; }
       }
       state.selectedCandidates.push(index);
     }
-    if (state.selectedCandidates.length===2) {
-      state.ticket=state.selectedCandidates.map(i=>toLeg(state.candidates[i]));
+    if (state.selectedCandidates.length === 2) {
+      state.ticket = state.selectedCandidates.map(i => toLeg(state.candidates[i]));
       state.aiComment = state.ticket.map(l => l.confidence_reason).filter(Boolean).join(" | ");
       renderTicket();
-      toast("Dvojice připravena. Zkontroluj a případně uprav kurzy.", "ok");
+
+      const t1 = Date.parse(state.ticket[0].commence_time || "");
+      const t2 = Date.parse(state.ticket[1].commence_time || "");
+      if (Number.isFinite(t1) && Number.isFinite(t2) && Math.abs(t1 - t2) < 45 * 60 * 1000) {
+        toast("Dvojice připravena (pozor: oba zápasy startují ve stejný čas).", "ok");
+      } else {
+        toast("Dvojice připravena s dobrým časovým rozestupem.", "ok");
+      }
     } else renderCandidates();
   }
 
   async function buildNewPair() {
     const pastMatches = getHistoryMatchesExclude();
-    const pool = (await fetchCandidates(1.10, 1.65, pastMatches)).filter(c => c.odds >= 1.10 && c.odds <= 1.65);
-    if (pool.length < 2) throw new Error("V nabídce není dost favoritů v pásmu 1.10–1.65.");
+    const pool = (await fetchCandidates(1.15, 1.68, pastMatches)).filter(c => c.odds >= 1.15 && c.odds <= 1.68);
+    if (pool.length < 2) throw new Error("V nabídce není dost favoritů v pásmu 1.15–1.68.");
     const pair = pickPair(pool, 2.20);
     if (!pair) throw new Error("Nepodařilo se sestavit novou dvojici.");
     const verified = await verifyCandidatesWithGemini(pair);
@@ -1548,7 +1694,7 @@
       let best = null;
       let bestDiff = Infinity;
       for (const candidate of candidates) {
-        const diff = Math.abs(Number(candidate.odds) - targetOdds);
+        const diff = Math.abs(Number(candidate.odds) - targetOdds) - (candidate.quality_score || 0) * 0.15;
         if (diff < bestDiff) { bestDiff = diff; best = candidate; }
       }
       if (!best) throw new Error("Náhradní zápas se nepodařilo vybrat.");
@@ -1609,7 +1755,7 @@
         total_odds: total,
         status: "pending",
         ticket: legs,
-        summary: state.aiComment || "Double AKU – přesně 2 zápasy z The Odds API."
+        summary: state.aiComment || "Double AKU – přesně 2 zápasy (Sharp +EV výběr)."
       };
 
       const nextHistory = state.history.concat([entry]);
@@ -1644,27 +1790,27 @@
   }
 
   async function fetchEspnMatches() {
-    const dates=espnDateParam();
-    const feeds=[
-      ...["eng.1","eng.2","esp.1","ita.1","ger.1","fra.1","ned.1","por.1","uefa.champions","uefa.europa","uefa.nations","fifa.worldq.uefa","fifa.friendly","bra.1","arg.1","usa.1","mex.1"].map(x=>({path:"soccer/"+x,sport:"soccer"})),
-      {path:"tennis/atp",sport:"tennis"},{path:"tennis/wta",sport:"tennis"},
-      {path:"basketball/nba",sport:"basketball"},{path:"basketball/euroleague",sport:"basketball"},
-      {path:"basketball/mens-college-basketball",sport:"basketball"}
+    const dates = espnDateParam();
+    const feeds = [
+      ...["eng.1", "eng.2", "esp.1", "ita.1", "ger.1", "fra.1", "ned.1", "por.1", "uefa.champions", "uefa.europa", "uefa.nations", "fifa.worldq.uefa", "fifa.friendly", "bra.1", "arg.1", "usa.1", "mex.1"].map(x => ({ path: "soccer/" + x, sport: "soccer" })),
+      { path: "tennis/atp", sport: "tennis" }, { path: "tennis/wta", sport: "tennis" },
+      { path: "basketball/nba", sport: "basketball" }, { path: "basketball/euroleague", sport: "basketball" },
+      { path: "basketball/mens-college-basketball", sport: "basketball" }
     ];
-    const timeout=(typeof AbortSignal!=="undefined"&&AbortSignal.timeout)?AbortSignal.timeout(10000):undefined;
-    const results=await Promise.allSettled(feeds.map(f=>fetch("https://site.api.espn.com/apis/site/v2/sports/"+f.path+"/scoreboard?dates="+dates,{signal:timeout}).then(r=>r.ok?r.json():null).then(data=>({data,sport:f.sport}))));
-    const matches=[];
-    for(const result of results) {
-      if(result.status!=="fulfilled"||!result.value||!result.value.data)continue;
-      for(const ev of result.value.data.events||[]) {
-        const status=ev.status||{}, comps=(ev.competitions&&ev.competitions[0]&&ev.competitions[0].competitors)||[];
-        if(comps.length!==2)continue;
-        const home=comps.find(c=>c.homeAway==="home")||comps[0], away=comps.find(c=>c.homeAway==="away")||comps[1];
+    const timeout = (typeof AbortSignal !== "undefined" && AbortSignal.timeout) ? AbortSignal.timeout(10000) : undefined;
+    const results = await Promise.allSettled(feeds.map(f => fetch("https://site.api.espn.com/apis/site/v2/sports/" + f.path + "/scoreboard?dates=" + dates, { signal: timeout }).then(r => r.ok ? r.json() : null).then(data => ({ data, sport: f.sport }))));
+    const matches = [];
+    for (const result of results) {
+      if (result.status !== "fulfilled" || !result.value || !result.value.data) continue;
+      for (const ev of result.value.data.events || []) {
+        const status = ev.status || {}, comps = (ev.competitions && ev.competitions[0] && ev.competitions[0].competitors) || [];
+        if (comps.length !== 2) continue;
+        const home = comps.find(c => c.homeAway === "home") || comps[0], away = comps.find(c => c.homeAway === "away") || comps[1];
         matches.push({
-          home:(home.athlete&&home.athlete.displayName)||(home.team&&home.team.displayName)||home.displayName||"",
-          away:(away.athlete&&away.athlete.displayName)||(away.team&&away.team.displayName)||away.displayName||"",
-          state:(status.type&&status.type.state)||"",homeGoals:parseInt(home.score,10)||0,awayGoals:parseInt(away.score,10)||0,
-          clock:status.displayClock||(status.type&&status.type.shortDetail)||"",sport:result.value.sport
+          home: (home.athlete && home.athlete.displayName) || (home.team && home.team.displayName) || home.displayName || "",
+          away: (away.athlete && away.athlete.displayName) || (away.team && away.team.displayName) || away.displayName || "",
+          state: (status.type && status.type.state) || "", homeGoals: parseInt(home.score, 10) || 0, awayGoals: parseInt(away.score, 10) || 0,
+          clock: status.displayClock || (status.type && status.type.shortDetail) || "", sport: result.value.sport
         });
       }
     }
@@ -1884,12 +2030,19 @@
     const section = $("#ticketSection");
     if (!state.ticket || state.ticket.length !== 2) { section.innerHTML = ""; return; }
 
+    const t1 = Date.parse(state.ticket[0].commence_time || "");
+    const t2 = Date.parse(state.ticket[1].commence_time || "");
+    const sameKickoffWarning = Number.isFinite(t1) && Number.isFinite(t2) && Math.abs(t1 - t2) < 45 * 60 * 1000;
+
     const legsHtml = state.ticket.map((leg, i) => {
+      const evBadge = leg.edge > 0.004
+        ? '<span class="ev-badge">💎 +EV +' + (leg.edge * 100).toFixed(1) + '%</span>'
+        : "";
       const aiBadge = leg.ai_score != null
         ? '<span class="ai-score-badge ' + (leg.ai_score >= 7 ? "ai-score-high" : "ai-score-mid") + '">🤖 ' + leg.ai_score + '/10</span>'
         : "";
       const aiReason = leg.confidence_reason
-        ? '<div class="ai-reason-box' + (leg.ai_error ? ' err' : '') + '">' + (leg.ai_error ? '⚠️ ' : '🤖 ') + esc(leg.confidence_reason) + '</div>'
+        ? '<div class="ai-reason-box' + (leg.ai_error ? ' err' : '') + '">' + (leg.ai_error ? '⚠️ ' : '📊 ') + esc(leg.confidence_reason) + '</div>'
         : "";
       return '<div class="leg">' +
         '<div class="leg-top">' +
@@ -1902,7 +2055,7 @@
         '<div class="sel-row">' +
           '<span class="chip">' + esc(leg.selection) + '</span>' +
           (leg.api_odds ? '<span class="api-odds">API kurz ' + fmtOdds(leg.api_odds) + '</span>' : '') +
-          aiBadge +
+          evBadge + aiBadge +
         '</div>' +
         aiReason +
         '<label class="odds-field">' +
@@ -1919,6 +2072,7 @@
           '<span class="pill">2 zápasy</span>' +
         '</div>' +
         legsHtml +
+        (sameKickoffWarning ? '<div class="warning show">⏱️ Oba zápasy začínají téměř ve stejný čas – nebude prostor zajistit druhý zápas po skončení prvního.</div>' : '') +
         '<div class="totals">' +
           '<div class="total-box"><span>Celkový kurz</span><strong id="totalOdds">--</strong></div>' +
           '<div class="total-box"><span>Potenciální výhra</span><strong id="potentialWin">--</strong></div>' +
@@ -2162,9 +2316,10 @@
     else if (action === "save-settings") saveSettings();
   });
 
-  document.addEventListener("change", function(event) {
+  document.addEventListener("change", function (event) {
     if (event.target.matches("[data-sport-filter]")) { localStorage.setItem("SPORT_FILTERS", JSON.stringify(selectedSports())); oddsCache.clear(); }
     if (event.target.id === "timeWindow") { localStorage.setItem("TIME_WINDOW", event.target.value); oddsCache.clear(); }
+    if (event.target.id === "strictMode") { localStorage.setItem("STRICT_MODE", event.target.checked ? "1" : "0"); oddsCache.clear(); }
   });
 
   document.addEventListener("input", function (event) {
