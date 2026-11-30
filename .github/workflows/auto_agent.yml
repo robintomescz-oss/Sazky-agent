@@ -2,8 +2,12 @@ name: Auto Betting Agent
 
 on:
   schedule:
-    # Každých 30 minut
-    - cron: "*/30 * * * *"
+    - cron: "0 6 * * *"
+      timezone: "Europe/Prague"
+    - cron: "0 12 * * *"
+      timezone: "Europe/Prague"
+    - cron: "0 20 * * *"
+      timezone: "Europe/Prague"
   workflow_dispatch:  # Ruční spuštění
 
 permissions:
