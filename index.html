@@ -90,8 +90,7 @@ input:focus{outline:none;border-color:var(--green)}
   <p class="muted small">Gemini klíč je uložen v GitHub Secrets. Pro uložení potvrzeného tiketu je potřeba GitHub token s přístupem k repozitáři.</p>
   <div class="field"><label for="kTok">GITHUB_TOKEN</label><input id="kTok" type="password" autocomplete="off" spellcheck="false"><div class="help">Fine-grained token jen pro tento repozitář, <b>Contents: Read and write</b>.</div></div>
   <div class="field"><label for="kRepo">GitHub repozitář</label><input id="kRepo" type="text" placeholder="vlastník/repozitář"></div>
-  <div class="field"><label for="kBase">Základní vklad Kroku 1 (Kč)</label><input id="kBase" type="number" min="1" step="100"></div>
-  <div class="stack"><button class="btn p" data-a="save">💾 Uložit nastavení</button><button class="btn" data-a="close">Zavřít</button></div>
+    <div class="stack"><button class="btn p" data-a="save">💾 Uložit nastavení</button><button class="btn" data-a="close">Zavřít</button></div>
 </div></div>
 <div id="toast" role="status" aria-live="polite"></div>
 
@@ -101,7 +100,8 @@ input:focus{outline:none;border-color:var(--green)}
 const REPO_DEF = "robintomescz-oss/Sazky-agent", BRANCH = "main", HPATH = "tickets_history.json";
 const LS = { tok: "GITHUB_TOKEN" };
 let REPO = lsGet("GITHUB_REPO") || REPO_DEF;
-let BASE = Math.max(1, Number(lsGet("BASE_STAKE")) || 1000);
+const BASE = 500;
+const STAKE_PLAN = "bank_500_v1";
 const TOP = ["soccer_epl","soccer_spain_la_liga","soccer_germany_bundesliga","soccer_italy_serie_a","soccer_france_ligue_one","soccer_netherlands_eredivisie","soccer_portugal_primeira_liga","soccer_belgium_first_div","soccer_czech","soccer_uefa_champs","soccer_uefa_europa","soccer_uefa_nations","soccer_fifa_world_cup","soccer_england_championship","soccer_germany_bundesliga2"];
 const CAPS = { soccer: 8, basketball: 3, tennis: 3 };
 const S = { history: [], sha: null, loaded: false, cands: [], sel: [], ticket: null, live: null, liveId: null, busy: false, src: "", diag: {} };
@@ -128,21 +128,22 @@ function cd(start, live) {
 
 /* ---------- Progrese ---------- */
 function progression(hist) {
-  const done = (hist || []).filter(t => t && (t.status === "won" || t.status === "lost"));
-  const sb = [...(hist || [])].reverse().find(t => Number(t && t.base_stake) > 0);
-  const base = sb ? Number(sb.base_stake) : BASE;
-  let step = 1, stake = base, k2 = 0, bank = base;
+  const done = (hist || []).filter(t => t && t.stake_plan === STAKE_PLAN && (t.status === "won" || t.status === "lost"));
+  let step = 1, stake = 500, bank = 500, wins = 0, losses = 0;
   for (const t of done) {
-    const won = t.status === "won", o = Number(t.total_odds) > 1 ? Number(t.total_odds) : 2, cur = stake;
-    bank += won ? cur * (o - 1) : -cur;
-    if (!won || step === 4) { step = 1; stake = base; continue; }
-    if (step === 1) { stake = round2(base * (o - 1) / 2); step = 2; }
-    else if (step === 2) { k2 = round2(cur * o); stake = k2; step = 3; }
-    else { stake = round2(k2 / 2); step = 4; }
+    const won = t.status === "won", cur = Number(t.stake) > 0 ? Number(t.stake) : stake;
+    const odds = Number(t.total_odds) > 1 ? Number(t.total_odds) : 2;
+    bank += won ? cur * (odds - 1) : -cur;
+    if (won) wins++; else losses++;
+    if (!won) { step = 1; stake = 500; }
+    else if (step === 1) { stake = round2(cur * odds); step = 2; }
+    else if (step === 2) { stake = Math.max(0, round2(cur * odds - 500)); step = 3; }
+    else if (step === 3) { stake = round2(cur * odds / 2); step = 4; }
+    else { step = 1; stake = 500; }
   }
-  return { step, stake: Math.max(0, Math.round(stake)), bank: Math.round(bank), profit: Math.round(bank - base) };
+  return { step, stake: Math.max(0, Math.round(stake)), bank: Math.round(bank), profit: Math.round(bank - 500), wins, losses, settled: done.length };
 }
-const STEP_TXT = { 1: "Základní vklad", 2: "50 % čistého zisku z K1", 3: "Celá výhra z K2", 4: "50 % z K2 jako jistící sázka" };
+const STEP_TXT = { 1: "První sázka – 500 Kč", 2: "Celá vyplacená výhra první sázky", 3: "Výplata druhé sázky minus 500 Kč", 4: "Polovina výplaty třetí sázky" };
 const pendingTicket = () => S.history.filter(t => t && t.status === "pending").sort((a, b) => (+a.id || 0) - (+b.id || 0)).pop() || null;
 
 /* ---------- GitHub (čtení / zápis s mutate) ---------- */
@@ -220,10 +221,10 @@ async function fetchCands() {
   const url = "https://raw.githubusercontent.com/" + REPO + "/" + BRANCH + "/candidate_suggestions.json?t=" + Date.now();
   const r = await fetch(url, { cache: "no-store" });
   if (!r.ok) throw new Error(r.status === 404 ? "Zatím nejsou návrhy. Zkontroluj, že běží GitHub Actions a je nastaven GEMINI_API_KEY." : "Návrhy se nepodařilo načíst (HTTP " + r.status + ").");
-  const data = await r.json(); S.diag.updated_at = data.updated_at; S.diag.error = data.error || "";
-  const now = Date.now(), enabled = sel(), used = histExclude();
-  return (data.suggestions || []).filter(c => enabled.includes(c.sport) && Date.parse(c.start_time) >= now + 10*60*1000 && Date.parse(c.start_time) <= now + 6*60*60*1000 && !filterEx([c], used).length)
-    .map(c => Object.assign({}, c, { commence_time: c.start_time, odds: 0, ai_score: c.score, ai_reason: c.reason, quality: c.score, manual_odds: true }));
+  const data = await r.json(); S.diag.updated_at = data.updated_at; S.diag.error = data.error || ""; S.diag.session = data.session || {};
+  const now = Date.now(), enabled = sel(), used = histExclude(), end = Date.parse(S.diag.session.window_end || "");
+  return (data.suggestions || []).filter(c => enabled.includes(c.sport) && Date.parse(c.start_time) >= now + 10*60*1000 && Date.parse(c.start_time) <= end && !filterEx([c], used).length)
+    .map(c => Object.assign({}, c, { commence_time: c.start_time, odds: 0, ai_score: c.score, ai_reason: c.reason, quality: c.score, manual_odds: true, session_label: c.session_label || S.diag.session.label || "" }));
 }
 async function verify(cands) { return cands; }
 /* ---------- Doporučení a výběr ---------- */
@@ -239,9 +240,9 @@ async function recommend() {
 function renderCands() {
   const cards = S.cands.map((c, i) => {
     const on = S.sel.includes(i), tm = new Date(c.commence_time).toLocaleString("cs-CZ", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" });
-    return '<article class="leg' + (on ? " sel" : "") + '"><div class="muted small">' + esc((c.sport === "soccer" ? "⚽" : c.sport === "tennis" ? "🎾" : "🏀") + " " + c.league) + '</div><div class="match">' + esc(c.match) + '</div><span class="chip">' + esc(c.selection) + '</span><span class="badge">🤖 ' + esc(c.ai_score) + '/10</span><div class="ai">' + esc(c.ai_reason) + '</div><div class="muted small">Začátek: ' + esc(tm) + ' · kurz ověř ručně v <a href="https://www.tipsport.cz/" target="_blank" rel="noopener">Tipsportu</a></div><button class="btn' + (on ? " p" : "") + '" style="margin-top:10px" data-a="pick" data-i="' + i + '">' + (on ? "✓ Vybráno" : "＋ Vybrat tip") + '</button></article>';
+    return '<article class="leg' + (on ? " sel" : "") + '"><div class="row"><div class="muted small">' + esc((c.sport === "soccer" ? "⚽" : c.sport === "tennis" ? "🎾" : "🏀") + " " + c.league) + '</div><span class="pill">' + esc(c.session_label || "") + '</span></div><div class="match">' + esc(c.match) + '</div><span class="chip">' + esc(c.selection) + '</span><span class="badge">🤖 ' + esc(c.ai_score) + '/10</span><div class="ai">' + esc(c.ai_reason) + '</div><div class="muted small">Začátek: ' + esc(tm) + ' · kurz ověř ručně v <a href="https://www.tipsport.cz/" target="_blank" rel="noopener">Tipsportu</a></div><button class="btn' + (on ? " p" : "") + '" style="margin-top:10px" data-a="pick" data-i="' + i + '">' + (on ? "✓ Vybráno" : "＋ Vybrat tip") + '</button></article>';
   }).join("");
-  $("#ticketSec").innerHTML = '<section class="card"><div class="row"><h2>🎯 Aktuální návrhy</h2><span class="pill">' + S.cands.length + '</span></div>' + (S.diag.updated_at ? '<div class="muted small">Aktualizováno: ' + esc(new Date(S.diag.updated_at).toLocaleString("cs-CZ")) + '</div>' : '') + (cards || '<p class="muted">Návrhy zatím nejsou dostupné. Automatický běh probíhá každých 30 minut.</p>') + '</section>';
+  $("#ticketSec").innerHTML = '<section class="card"><div class="row"><h2>🎯 ' + esc(S.diag.session.label || "Aktuální") + ' tipy</h2><span class="pill">' + S.cands.length + '</span></div>' + (S.diag.updated_at ? '<div class="muted small">Aktualizováno: ' + esc(new Date(S.diag.updated_at).toLocaleString("cs-CZ")) + '</div>' : '') + (cards || '<p class="muted">Návrhy zatím nejsou dostupné. Agent obnovuje výběr v 06:00, 12:00 a 20:00 pražského času.</p>') + '</section>';
   if (S.ticket) renderTicket();
 }
 function pick(i) {
@@ -293,7 +294,7 @@ async function confirmTicket() {
   if (t.every(l => l.has_sharp)) { const ev = t[0].probability * t[1].probability * total - 1; if (ev < 0 && !confirm("Podle sharp kurzů má tiket záporné EV (" + (ev * 100).toFixed(1) + " %). Přesto uložit?")) return; }
   const btn = $("#saveBtn"); S.busy = true; busyBtn(btn, true, "Ukládám na GitHub…", "");
   const pr = progression(S.history);
-  const entry = { date: nowStamp(), base_stake: BASE, stake: pr.stake, step: pr.step, total_odds: total, status: "pending", summary: t.map(l => l.confidence_reason).filter(Boolean).join(" | ") || "Double AKU – přesně 2 zápasy.",
+  const entry = { date: nowStamp(), base_stake: BASE, stake: pr.stake, step: pr.step, stake_plan: STAKE_PLAN, total_odds: total, status: "pending", summary: t.map(l => l.confidence_reason).filter(Boolean).join(" | ") || "Double AKU – přesně 2 zápasy.",
     ticket: t.map(l => ({ match: l.match, league: l.league, selection: l.selection, odds: round2(l.odds), real_odds: round2(l.odds), tipsport_odds: l.manualPrices || null, sport: l.sport, sport_key: l.sport_key, home: l.home, away: l.away, confidence_reason: l.confidence_reason || "", commence_time: l.commence_time || "", sport: l.sport, sport_key: l.sport_key })) };
   try {
     S.history = await saveHistory(h => {
@@ -360,10 +361,11 @@ async function delTicket(id) {
 function renderProgress() {
   const p = progression(S.history);
   $("#progress").innerHTML = '<div class="row" style="align-items:flex-start"><div><span class="pill">Krok ' + p.step + '/4</span><div class="muted small" style="margin-top:8px">' + esc(STEP_TXT[p.step]) + '</div></div>' +
-    '<div style="text-align:right"><strong style="font-size:24px">' + fmtKc(p.bank) + '</strong><div class="muted small">bankroll</div></div></div>' +
+    '<div style="text-align:right"><strong style="font-size:24px">' + fmtKc(p.bank) + '</strong><div class="muted small">bank po této řadě</div></div></div>' +
     '<div class="steps">' + [1, 2, 3, 4].map(n => '<div class="dot' + (n < p.step ? " done" : n === p.step ? " cur" : "") + '"></div>').join("") + '</div>' +
     '<div class="stake"><div><div class="muted small">Doporučený vklad</div><strong>' + fmtKc(p.stake) + '</strong></div><span class="pill">Double AKU</span></div>' +
-    '<div class="row small muted" style="margin-top:10px"><span>Čistý zisk celkem</span><b style="color:' + (p.profit >= 0 ? "#4ade80" : "#fca5a5") + '">' + (p.profit >= 0 ? "+" : "") + fmtKc(p.profit) + '</b></div>';
+    '<div class="row small muted" style="margin-top:10px"><span>Bilance · výhry/prohry</span><b>' + p.wins + ' / ' + p.losses + '</b></div>' +
+    '<div class="row small muted" style="margin-top:6px"><span>Čistý zisk řady</span><b style="color:' + (p.profit >= 0 ? "#4ade80" : "#fca5a5") + '">' + (p.profit >= 0 ? "+" : "") + fmtKc(p.profit) + '</b></div>';
 }
 function renderActive() {
   const p = pendingTicket(), sec = $("#activeSec"); if (!p) { sec.innerHTML = ""; return; }
@@ -398,14 +400,13 @@ function renderAll() { lock(); renderProgress(); renderTicket(); renderActive();
 
 /* ---------- Nastavení a události ---------- */
 function openSettings() {
-  $("#kTok").value = lsGet(LS.tok); $("#kRepo").value = REPO; $("#kBase").value = String(BASE); $("#modal").classList.remove("hidden");
+  $("#kTok").value = lsGet(LS.tok); $("#kRepo").value = REPO; $("#modal").classList.remove("hidden");
 }
 const closeSettings = () => $("#modal").classList.add("hidden");
 async function saveSettings() {
   const old = lsGet(LS.tok);
   REPO = ($("#kRepo").value.trim() || REPO_DEF).replace(/^https?:\/\/github\.com\//, "").replace(/\.git$/, ""); lsSet("GITHUB_REPO", REPO);
-  BASE = Math.max(1, Number($("#kBase").value) || 1000); lsSet("BASE_STAKE", String(BASE));
-  lsSet(LS.tok, $("#kTok").value.trim());
+    lsSet(LS.tok, $("#kTok").value.trim());
   cache.clear(); closeSettings(); renderAll(); toast("Nastavení uloženo.", "ok");
   if (lsGet(LS.tok) !== old) { S.loaded = false; S.sha = null; await loadHistory(true); }
 }
