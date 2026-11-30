@@ -218,18 +218,26 @@ def parse_espn_event(event: Dict, sport: str, league_name: str) -> Optional[Dict
 
 
 def fetch_espn_scoreboard(sport: str, league: str, dates: str = "") -> List[Dict]:
-    """Stáhne scoreboard pro ligu v požadovaném dvoudenním okně."""
-    url = f"https://site.api.espn.com/apis/site/v2/sports/{sport}/{league}/scoreboard"
-    if dates:
-        url += f"?dates={dates}"
-    data = http_get(url)
-    if not data:
-        return []
+    """Stáhne jednotlivé dny scoreboardu; ESPN odmítá rozsah dates=YYYYMMDD-YYYYMMDD."""
+    date_values = dates.split("-") if dates else [""]
     results = []
-    for ev in data.get("events", []):
-        parsed = parse_espn_event(ev, sport, league)
-        if parsed:
-            results.append(parsed)
+    seen = set()
+    for day in date_values:
+        url = f"https://site.api.espn.com/apis/site/v2/sports/{sport}/{league}/scoreboard"
+        if day:
+            url += f"?dates={day}"
+        data = http_get(url)
+        if not data:
+            continue
+        for ev in data.get("events", []):
+            event_id = str(ev.get("id", ""))
+            if event_id and event_id in seen:
+                continue
+            parsed = parse_espn_event(ev, sport, league)
+            if parsed:
+                results.append(parsed)
+                if event_id:
+                    seen.add(event_id)
     return results
 
 def load_history() -> List[Dict]:
