@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-11-30T18:43:14+00:00",
+  "updated_at": "2026-11-30T19:02:54.465180+00:00",
   "session": {
     "id": "evening",
     "label": "Večerní a noční",
@@ -14,5 +14,5 @@
   "total_odds_minimum": 1.8,
   "manual_odds_source": "Tipsport",
   "suggestions": [],
-  "error": "Čeká na večerní běh v 20:00 pražského času."
+  "error": ""
 }
