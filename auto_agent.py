@@ -15,6 +15,7 @@ import time
 import datetime
 import unicodedata
 from typing import List, Dict, Any, Optional, Tuple
+from zoneinfo import ZoneInfo
 
 # ──────────────────────────────────────────────────────────────────────
 # KONFIGURACE
@@ -52,7 +53,10 @@ MAX_ODDS = 1.72
 LOOKAHEAD_HOURS = 6
 LOOKAHEAD_MIN_MINUTES = 10
 FOOTBALL_MARGIN = 0.94  # konzervativní marže pro dvojtipy
-MAX_CANDIDATES_FOR_GEMINI = 8
+MAX_CANDIDATES_FOR_GEMINI = 20
+MAX_SUGGESTIONS = 5
+PRAGUE = ZoneInfo("Europe/Prague")
+STAKE_PLAN = "bank_500_v1"
 TARGET_TOTAL_ODDS = 1.80
 BASE_STAKE = 1000
 SUGGESTIONS_FILE = "candidate_suggestions.json"
@@ -166,20 +170,20 @@ def parse_espn_event(event: Dict, sport: str, league_name: str) -> Optional[Dict
         return None
 
 
-def fetch_espn_scoreboard(sport: str, league: str) -> List[Dict]:
-    """Stáhne scoreboard pro danou ligu."""
+def fetch_espn_scoreboard(sport: str, league: str, dates: str = "") -> List[Dict]:
+    """Stáhne scoreboard pro ligu v požadovaném dvoudenním okně."""
     url = f"https://site.api.espn.com/apis/site/v2/sports/{sport}/{league}/scoreboard"
+    if dates:
+        url += f"?dates={dates}"
     data = http_get(url)
     if not data:
         return []
-    events = data.get("events", [])
     results = []
-    for ev in events:
+    for ev in data.get("events", []):
         parsed = parse_espn_event(ev, sport, league)
         if parsed:
             results.append(parsed)
     return results
-
 
 def load_history() -> List[Dict]:
     if not os.path.exists(HISTORY_FILE):
@@ -275,11 +279,39 @@ def calculate_implied_odds(home: float, draw: float, away: float) -> Tuple[float
     return (round(odds_1x, 2), round(odds_x2, 2), round(odds_1, 2))
 
 
-def select_candidates(all_matches: List[Dict], used_matches: set) -> List[Dict]:
-    """Vrátí události v okně 10 min–6 h; kurz se ověřuje ručně v Tipsportu."""
-    now = datetime.datetime.now(datetime.timezone.utc)
-    lo = now + datetime.timedelta(minutes=LOOKAHEAD_MIN_MINUTES)
-    hi = now + datetime.timedelta(hours=LOOKAHEAD_HOURS)
+def get_session_window(now_utc: Optional[datetime.datetime] = None) -> Dict[str, Any]:
+    """Určí pevné pražské okno pro ranní, odpolední nebo večerní běh."""
+    now_utc = now_utc or datetime.datetime.now(datetime.timezone.utc)
+    local_now = now_utc.astimezone(PRAGUE)
+    day = local_now.date()
+    hour = local_now.hour
+    if 6 <= hour < 12:
+        session_id, label = "morning", "Dopolední"
+        start = datetime.datetime.combine(day, datetime.time(6, 0), PRAGUE)
+        end = datetime.datetime.combine(day, datetime.time(12, 0), PRAGUE)
+    elif 12 <= hour < 20:
+        session_id, label = "afternoon", "Odpolední"
+        start = datetime.datetime.combine(day, datetime.time(12, 0), PRAGUE)
+        end = datetime.datetime.combine(day, datetime.time(20, 0), PRAGUE)
+    else:
+        session_id, label = "evening", "Večerní a noční"
+        start_day = day if hour >= 20 else day - datetime.timedelta(days=1)
+        end_day = start_day + datetime.timedelta(days=1)
+        start = datetime.datetime.combine(start_day, datetime.time(20, 0), PRAGUE)
+        end = datetime.datetime.combine(end_day, datetime.time(6, 0), PRAGUE)
+    lo = max(now_utc + datetime.timedelta(minutes=LOOKAHEAD_MIN_MINUTES), start.astimezone(datetime.timezone.utc))
+    return {
+        "id": session_id, "label": label,
+        "window_start": start.astimezone(datetime.timezone.utc),
+        "window_end": end.astimezone(datetime.timezone.utc),
+        "from_utc": lo,
+        "dates": f"{start:%Y%m%d}-{end:%Y%m%d}",
+    }
+
+
+def select_candidates(all_matches: List[Dict], used_matches: set, window: Dict[str, Any]) -> List[Dict]:
+    """Vybere až 20 nepoužitých utkání v právě běžícím časovém okně."""
+    lo, hi = window["from_utc"], window["window_end"]
     candidates = []
     for m in all_matches:
         start = m.get("start_time")
@@ -293,7 +325,8 @@ def select_candidates(all_matches: List[Dict], used_matches: set) -> List[Dict]:
             "event_id": m.get("event_id", ""), "match": m["match"],
             "home": m["home"], "away": m["away"], "league": m["league"],
             "sport": sport, "sport_key": m.get("sport_key", ""),
-            "start_time": start.isoformat(), "selection_options": options
+            "start_time": start.isoformat(), "selection_options": options,
+            "session_id": window["id"], "session_label": window["label"]
         })
     candidates.sort(key=lambda c: c["start_time"])
     return candidates[:MAX_CANDIDATES_FOR_GEMINI]
@@ -303,7 +336,7 @@ def build_gemini_prompt(candidates: List[Dict]) -> str:
     return f"""Jsi sportovní analytik. Aktuální čas UTC: {now}.
 Pomocí Google Search vyhledej pro každý zápas dostupné aktuální informace: formu a výsledky, absenci/zranění, očekávané sestavy, vzájemné zápasy a kontext soutěže. Nevymýšlej fakta ani kurzy; pokud je důležitých informací málo, keep=false.
 Dodrž nabídku selection_options u každého zápasu. Fotbal: 1X/X2 pro dvojtip, případně 1 pouze pro silného domácího favorita. Tenis/basketbal: pouze 1 nebo 2. Kurz v Tipsportu uživatel ověří ručně a musí být 1.32–1.72.
-Vrať pouze JSON object: {{"evaluations":[{{"event_id":"...","score":1,"keep":false,"selection":"1X","reason":"česky"}}]}}. score 1–10, česky zdůvodni stručně, zahrň nejistotu. Nejvýše 8 kandidátů.
+Vrať pouze JSON object: {{"evaluations":[{{"event_id":"...","score":1,"keep":false,"selection":"1X","reason":"česky"}}]}}. score 1–10, česky zdůvodni stručně, zahrň nejistotu. Ohodnoť všechny zápasy, ale vrať nejvýše 5 nejpravděpodobnějších tipů v sestupném pořadí score.
 Kandidáti: {json.dumps(candidates, ensure_ascii=False)}"""
 
 def call_gemini(prompt: str) -> Optional[Dict]:
@@ -353,23 +386,27 @@ def evaluate_gemini_suggestions(candidates: List[Dict], result: Optional[Dict]) 
         if not reason:
             continue
         output.append({**c, "selection": selection, "score": score, "keep": True, "reason": reason})
-    output.sort(key=lambda x: x["score"], reverse=True)
-    return output[:8]
+    output.sort(key=lambda x: (-x["score"], x["start_time"]))
+    return output[:MAX_SUGGESTIONS]
 
-
-def save_suggestions(suggestions: List[Dict], error: str = "") -> None:
+def save_suggestions(suggestions: List[Dict], error: str = "", window: Optional[Dict[str, Any]] = None) -> None:
+    window = window or get_session_window()
     data = {
         "updated_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
-        "window_minutes": [LOOKAHEAD_MIN_MINUTES, LOOKAHEAD_HOURS * 60],
+        "session": {
+            "id": window["id"], "label": window["label"],
+            "window_start": window["window_start"].isoformat(),
+            "window_end": window["window_end"].isoformat(),
+        },
+        "candidate_count": window.get("candidate_count", 0),
         "odds_band": [MIN_ODDS, MAX_ODDS],
         "total_odds_minimum": TARGET_TOTAL_ODDS,
         "manual_odds_source": "Tipsport",
-        "suggestions": suggestions,
+        "suggestions": suggestions[:MAX_SUGGESTIONS],
         "error": error,
     }
     with open(SUGGESTIONS_FILE, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=2)
-
 
 def build_double_aku(evaluations: List[Dict]) -> Optional[Dict]:
     """Z vyhodnocených kandidátů (keep=true) sestaví nejlepší Double AKU (2 zápasy, celkový kurz >= 1.80)."""
@@ -442,23 +479,26 @@ def add_ticket_to_history(history: List[Dict], ticket_data: Dict) -> None:
 # ──────────────────────────────────────────────────────────────────────
 
 def main():
-    print("=== Sazky Agent – běh návrhů ===")
+    now_utc = datetime.datetime.now(datetime.timezone.utc)
+    window = get_session_window(now_utc)
+    print(f"=== Sazky Agent – {window['label']} ({window['window_start'].astimezone(PRAGUE):%H:%M}–{window['window_end'].astimezone(PRAGUE):%H:%M} Praha) ===")
     history = load_history()
     all_matches = []
-    for league_key, (sport, league, league_name) in ESPN_LEAGUES.items():
+    for sport, league, league_name in ESPN_LEAGUES.values():
         print(f"[ESPN] {league_name} ({sport}/{league})")
-        matches = fetch_espn_scoreboard(sport, league)
+        matches = fetch_espn_scoreboard(sport, league, window["dates"])
         for match in matches:
             match["sport_key"] = f"{sport}/{league}"
         all_matches.extend(matches)
         time.sleep(0.2)
     print(f"[ESPN] Načteno {len(all_matches)} událostí.")
     if check_pending_tickets(history, all_matches):
-        print("[TIKETY] Aktualizovány výsledky potvrzených tiketů.")
+        print("[TIKETY] Aktualizovány výsledky ručně potvrzených tiketů.")
     save_history(history)
 
-    candidates = select_candidates(all_matches, get_used_matches(history))
-    print(f"[NÁVRHY] {len(candidates)} utkání splňuje časové okno; kurzy ověří uživatel v Tipsportu.")
+    candidates = select_candidates(all_matches, get_used_matches(history), window)
+    window["candidate_count"] = len(candidates)
+    print(f"[NÁVRHY] {len(candidates)} kandidátů v okně {window['label']} ({window['from_utc'].astimezone(PRAGUE):%H:%M}–{window['window_end'].astimezone(PRAGUE):%H:%M}).")
     if candidates and GEMINI_API_KEY:
         result = call_gemini(build_gemini_prompt(candidates))
         suggestions = evaluate_gemini_suggestions(candidates, result)
@@ -466,9 +506,9 @@ def main():
     else:
         suggestions = []
         error = "Chybí GEMINI_API_KEY." if not GEMINI_API_KEY else ""
-    save_suggestions(suggestions, error)
-    print(f"[GEMINI] Zveřejněno {len(suggestions)} ověřených návrhů.")
-    print("[TIKET] Tiket se uloží pouze po ručním výběru a potvrzení v aplikaci.")
+    save_suggestions(suggestions, error, window)
+    print(f"[GEMINI] Zveřejněno {len(suggestions)} nejlépe hodnocených tipů.")
+    print("[TIKET] Tiket se ukládá až po výběru dvou tipů a ručním potvrzení v aplikaci.")
     print("=== Konec ===")
 
 
