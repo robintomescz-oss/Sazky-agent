@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Autonomní sázkový agent – pobíhá 24/7 přes GitHub Actions.
+Autonomní sázkový agent – třikrát denně přes GitHub Actions.
 Používá pouze standardní knihovny Pythonu (žádné externí závislosti).
 Zdroj dat: veřejné ESPN JSON endpointy.
 Hodnocení kandidátů: Gemini REST API (gemini-3.8-flash + zálohy).
@@ -15,7 +15,6 @@ import time
 import datetime
 import unicodedata
 from typing import List, Dict, Any, Optional, Tuple
-from zoneinfo import ZoneInfo
 
 # ──────────────────────────────────────────────────────────────────────
 # KONFIGURACE
@@ -50,15 +49,63 @@ ESPN_LEAGUES = {
 # Parametry výběru
 MIN_ODDS = 1.32
 MAX_ODDS = 1.72
-LOOKAHEAD_HOURS = 6
 LOOKAHEAD_MIN_MINUTES = 10
 FOOTBALL_MARGIN = 0.94  # konzervativní marže pro dvojtipy
 MAX_CANDIDATES_FOR_GEMINI = 20
 MAX_SUGGESTIONS = 5
-PRAGUE = ZoneInfo("Europe/Prague")
+class PragueTime(datetime.tzinfo):
+    """Časové pásmo Europe/Prague pro pravidla EU bez externí tzdata."""
+    @staticmethod
+    def _last_sunday(year: int, month: int) -> datetime.date:
+        if month == 12:
+            first_next = datetime.date(year + 1, 1, 1)
+        else:
+            first_next = datetime.date(year, month + 1, 1)
+        last = first_next - datetime.timedelta(days=1)
+        return last - datetime.timedelta(days=(last.weekday() + 1) % 7)
+
+    @classmethod
+    def _dst_utc(cls, value: datetime.datetime) -> bool:
+        utc = value.replace(tzinfo=None)
+        start = datetime.datetime.combine(cls._last_sunday(utc.year, 3), datetime.time(1, 0))
+        end = datetime.datetime.combine(cls._last_sunday(utc.year, 10), datetime.time(1, 0))
+        return start <= utc < end
+
+    def utcoffset(self, value: Optional[datetime.datetime]) -> datetime.timedelta:
+        if value is None:
+            return datetime.timedelta(hours=1)
+        local = value.replace(tzinfo=None)
+        autumn_day = self._last_sunday(local.year, 10)
+        ambiguous_start = datetime.datetime.combine(autumn_day, datetime.time(2, 0))
+        ambiguous_end = datetime.datetime.combine(autumn_day, datetime.time(3, 0))
+        if ambiguous_start <= local < ambiguous_end:
+            return datetime.timedelta(hours=1 if value.fold else 2)
+        start = datetime.datetime.combine(self._last_sunday(local.year, 3), datetime.time(3, 0))
+        end = datetime.datetime.combine(autumn_day, datetime.time(3, 0))
+        return datetime.timedelta(hours=2 if start <= local < end else 1)
+
+    def dst(self, value: Optional[datetime.datetime]) -> datetime.timedelta:
+        return self.utcoffset(value) - datetime.timedelta(hours=1)
+
+    def tzname(self, value: Optional[datetime.datetime]) -> str:
+        return "CEST" if self.dst(value) else "CET"
+
+    def fromutc(self, value: datetime.datetime) -> datetime.datetime:
+        utc_naive = value.replace(tzinfo=None)
+        dst = self._dst_utc(value)
+        offset = datetime.timedelta(hours=2 if dst else 1)
+        local = utc_naive + offset
+        autumn_day = self._last_sunday(utc_naive.year, 10)
+        ambiguous_start = datetime.datetime.combine(autumn_day, datetime.time(2, 0))
+        ambiguous_end = datetime.datetime.combine(autumn_day, datetime.time(3, 0))
+        fold = int(not dst and ambiguous_start <= local < ambiguous_end)
+        return local.replace(tzinfo=self, fold=fold)
+
+
+PRAGUE = PragueTime()
 STAKE_PLAN = "bank_500_v1"
 TARGET_TOTAL_ODDS = 1.80
-BASE_STAKE = 1000
+BASE_STAKE = 500
 SUGGESTIONS_FILE = "candidate_suggestions.json"
 
 # ──────────────────────────────────────────────────────────────────────
@@ -407,76 +454,6 @@ def save_suggestions(suggestions: List[Dict], error: str = "", window: Optional[
     }
     with open(SUGGESTIONS_FILE, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=2)
-
-def build_double_aku(evaluations: List[Dict]) -> Optional[Dict]:
-    """Z vyhodnocených kandidátů (keep=true) sestaví nejlepší Double AKU (2 zápasy, celkový kurz >= 1.80)."""
-    kept = [e for e in evaluations if e.get("keep") and e.get("score", 0) >= 5]
-    if len(kept) < 2:
-        return None
-
-    # seřadíme podle score sestupně
-    kept.sort(key=lambda x: x.get("score", 0), reverse=True)
-
-    best_pair = None
-    best_score = -1
-
-    for i in range(len(kept)):
-        for j in range(i + 1, len(kept)):
-            a, b = kept[i], kept[j]
-            # musí být různé zápasy
-            if a["match"] == b["match"]:
-                continue
-            total_odds = round(a["odds"] * b["odds"], 2)
-            if total_odds >= TARGET_TOTAL_ODDS:
-                pair_score = a.get("score", 0) + b.get("score", 0)
-                if pair_score > best_score:
-                    best_score = pair_score
-                    best_pair = (a, b, total_odds)
-
-    if not best_pair:
-        return None
-
-    a, b, total_odds = best_pair
-    return {
-        "ticket": [
-            {
-                "match": a["match"],
-                "league": a["league"],
-                "selection": a["selection"],
-                "odds": a["odds"],
-                "confidence_reason": a["reason"],
-            },
-            {
-                "match": b["match"],
-                "league": b["league"],
-                "selection": b["selection"],
-                "odds": b["odds"],
-                "confidence_reason": b["reason"],
-            },
-        ],
-        "total_odds": total_odds,
-        "analysis_summary": f"Double AKU z {len(kept)} doporučených kandidátů. Celkový kurz {total_odds} splňuje cíl ≥ {TARGET_TOTAL_ODDS}.",
-    }
-
-
-def add_ticket_to_history(history: List[Dict], ticket_data: Dict) -> None:
-    """Přidá nový tiket do historie."""
-    new_id = max([t.get("id", 0) for t in history], default=0) + 1
-    entry = {
-        "id": new_id,
-        "date": datetime.datetime.now().strftime("%Y-%m-%d %H:%M"),
-        "total_odds": ticket_data["total_odds"],
-        "status": "pending",
-        "ticket": ticket_data["ticket"],
-        "summary": ticket_data["analysis_summary"],
-        "base_stake": BASE_STAKE,
-    }
-    history.append(entry)
-
-
-# ──────────────────────────────────────────────────────────────────────
-# HLAVNÍ LOGIKA
-# ──────────────────────────────────────────────────────────────────────
 
 def main():
     now_utc = datetime.datetime.now(datetime.timezone.utc)
