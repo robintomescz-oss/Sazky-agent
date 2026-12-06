@@ -1,12 +1,12 @@
 {
-  "updated_at": "2026-12-06T00:41:29.745162+00:00",
+  "updated_at": "2026-12-06T14:10:34.150599+00:00",
   "session": {
-    "id": "evening",
-    "label": "Večerní a noční",
-    "window_start": "2026-12-05T19:00:00+00:00",
-    "window_end": "2026-12-06T05:00:00+00:00"
+    "id": "afternoon",
+    "label": "Odpolední",
+    "window_start": "2026-12-06T11:00:00+00:00",
+    "window_end": "2026-12-06T19:00:00+00:00"
   },
-  "candidate_count": 1,
+  "candidate_count": 11,
   "odds_band": [
     1.32,
     1.72
