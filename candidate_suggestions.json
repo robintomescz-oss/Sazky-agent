@@ -1,12 +1,12 @@
 {
-  "updated_at": "2026-12-14T08:25:20.474777+00:00",
+  "updated_at": "2026-12-14T21:58:02.293454+00:00",
   "session": {
-    "id": "morning",
-    "label": "Dopolední",
-    "window_start": "2026-12-14T05:00:00+00:00",
-    "window_end": "2026-12-14T11:00:00+00:00"
+    "id": "evening",
+    "label": "Večerní a noční",
+    "window_start": "2026-12-14T19:00:00+00:00",
+    "window_end": "2026-12-15T05:00:00+00:00"
   },
-  "candidate_count": 0,
+  "candidate_count": 11,
   "odds_band": [
     1.32,
     1.72
@@ -14,5 +14,5 @@
   "total_odds_minimum": 1.8,
   "manual_odds_source": "Tipsport",
   "suggestions": [],
-  "error": ""
+  "error": "Gemini analýza se nezdařila; zkuste další běh."
 }
