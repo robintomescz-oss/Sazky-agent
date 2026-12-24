@@ -1,10 +1,10 @@
 {
-  "updated_at": "2026-12-24T17:36:36.156267+00:00",
+  "updated_at": "2026-12-24T23:18:54.024941+00:00",
   "session": {
-    "id": "afternoon",
-    "label": "Odpolední",
-    "window_start": "2026-12-24T11:00:00+00:00",
-    "window_end": "2026-12-24T19:00:00+00:00"
+    "id": "evening",
+    "label": "Večerní a noční",
+    "window_start": "2026-12-24T19:00:00+00:00",
+    "window_end": "2026-12-25T05:00:00+00:00"
   },
   "candidate_count": 0,
   "odds_band": [
