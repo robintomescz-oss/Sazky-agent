@@ -1,1 +1,36 @@
-[]
+[
+  {
+    "id": 1,
+    "date": "2026-12-25 16:24",
+    "total_odds": 2.17,
+    "status": "pending",
+    "ticket": [
+      {
+        "match": "Boston Celtics vs Miami Heat",
+        "league": "NBA",
+        "selection": "Výhra domácích",
+        "odds": 1.43,
+        "real_odds": 1.43,
+        "confidence_reason": "Tržní odhad pravděpodobnosti 66.8% z průměrných EU kurzů.",
+        "probability": 0.6683697166744078,
+        "sport": "basketball",
+        "sport_key": "basketball_nba",
+        "commence_time": "2026-12-25T19:30:00Z"
+      },
+      {
+        "match": "New York Knicks vs San Antonio Spurs",
+        "league": "NBA",
+        "selection": "Výhra hostů",
+        "odds": 1.52,
+        "real_odds": 1.52,
+        "confidence_reason": "Tržní odhad pravděpodobnosti 62.9% z průměrných EU kurzů.",
+        "probability": 0.6285937043173181,
+        "sport": "basketball",
+        "sport_key": "basketball_nba",
+        "commence_time": "2026-12-25T17:00:00Z"
+      }
+    ],
+    "summary": "Dvojice dvou různých událostí s nejvyšší kombinovanou tržní pravděpodobností v pásmu cílového kurzu.",
+    "base_stake": 1000.0
+  }
+]
