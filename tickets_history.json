@@ -15,7 +15,10 @@
         "probability": 0.6683697166744078,
         "sport": "basketball",
         "sport_key": "basketball_nba",
-        "commence_time": "2026-12-25T19:30:00Z"
+        "commence_time": "2026-12-25T19:30:00Z",
+        "live_state": "in",
+        "live_home": 60,
+        "live_away": 41
       },
       {
         "match": "New York Knicks vs San Antonio Spurs",
@@ -27,7 +30,10 @@
         "probability": 0.6285937043173181,
         "sport": "basketball",
         "sport_key": "basketball_nba",
-        "commence_time": "2026-12-25T17:00:00Z"
+        "commence_time": "2026-12-25T17:00:00Z",
+        "live_state": "post",
+        "live_home": 91,
+        "live_away": 93
       }
     ],
     "summary": "Dvojice dvou různých událostí s nejvyšší kombinovanou tržní pravděpodobností v pásmu cílového kurzu.",
