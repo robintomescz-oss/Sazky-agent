@@ -3,7 +3,7 @@
     "id": 1,
     "date": "2026-12-25 16:24",
     "total_odds": 2.17,
-    "status": "pending",
+    "status": "won",
     "ticket": [
       {
         "match": "Boston Celtics vs Miami Heat",
@@ -16,9 +16,9 @@
         "sport": "basketball",
         "sport_key": "basketball_nba",
         "commence_time": "2026-12-25T19:30:00Z",
-        "live_state": "in",
-        "live_home": 60,
-        "live_away": 41
+        "live_state": "post",
+        "live_home": 131,
+        "live_away": 85
       },
       {
         "match": "New York Knicks vs San Antonio Spurs",
