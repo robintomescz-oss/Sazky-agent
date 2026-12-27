@@ -43,7 +43,7 @@
     "id": 2,
     "date": "2026-12-27 15:59",
     "total_odds": 2.37,
-    "status": "pending",
+    "status": "won",
     "ticket": [
       {
         "match": "Cesena FC vs Pisa",
@@ -55,7 +55,10 @@
         "probability": 0.6281759652658928,
         "sport": "soccer",
         "sport_key": "soccer_italy_serie_b",
-        "commence_time": "2026-12-27T16:15:00Z"
+        "commence_time": "2026-12-27T16:15:00Z",
+        "live_state": "post",
+        "live_home": 2,
+        "live_away": 0
       },
       {
         "match": "Gent vs Royal Antwerp",
@@ -67,7 +70,10 @@
         "probability": 0.5772523431974591,
         "sport": "soccer",
         "sport_key": "soccer_belgium_first_div",
-        "commence_time": "2026-12-27T17:30:00Z"
+        "commence_time": "2026-12-27T17:30:00Z",
+        "live_state": "post",
+        "live_home": 3,
+        "live_away": 0
       }
     ],
     "summary": "Dvojice dvou různých událostí s nejvyšší kombinovanou tržní pravděpodobností v pásmu cílového kurzu.",
