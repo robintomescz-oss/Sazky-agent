@@ -38,5 +38,39 @@
     ],
     "summary": "Dvojice dvou různých událostí s nejvyšší kombinovanou tržní pravděpodobností v pásmu cílového kurzu.",
     "base_stake": 1000.0
+  },
+  {
+    "id": 2,
+    "date": "2026-12-27 15:59",
+    "total_odds": 2.37,
+    "status": "pending",
+    "ticket": [
+      {
+        "match": "Cesena FC vs Pisa",
+        "league": "Serie B - Italy",
+        "selection": "Neprohra domácích (1X)",
+        "odds": 1.47,
+        "real_odds": 1.47,
+        "confidence_reason": "Tržní odhad pravděpodobnosti 62.8% z průměrných EU kurzů.",
+        "probability": 0.6281759652658928,
+        "sport": "soccer",
+        "sport_key": "soccer_italy_serie_b",
+        "commence_time": "2026-12-27T16:15:00Z"
+      },
+      {
+        "match": "Gent vs Royal Antwerp",
+        "league": "Belgium First Div",
+        "selection": "Výhra domácích (1)",
+        "odds": 1.61,
+        "real_odds": 1.61,
+        "confidence_reason": "Tržní odhad pravděpodobnosti 57.7% z průměrných EU kurzů.",
+        "probability": 0.5772523431974591,
+        "sport": "soccer",
+        "sport_key": "soccer_belgium_first_div",
+        "commence_time": "2026-12-27T17:30:00Z"
+      }
+    ],
+    "summary": "Dvojice dvou různých událostí s nejvyšší kombinovanou tržní pravděpodobností v pásmu cílového kurzu.",
+    "base_stake": 1000.0
   }
 ]
